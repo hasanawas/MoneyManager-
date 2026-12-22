@@ -1,0 +1,35 @@
+# Wallet Wise Money Manager
+
+An Android app that shows all your money in one place: bank accounts, savings, cash, digital wallets, credit cards and debit cards. No ads, no sign-up, and no internet access.
+
+**[Download the latest version](https://github.com/hasanawas/MoneyManager-/releases/latest/download/wallet-wise.apk)** on your phone and open it to install.
+
+## What it does
+
+- Any number of accounts, with your own account types and colours
+- Expenses, income, and transfers with fees
+- Credit cards: limit, statement, what is due and when
+- Debit cards that spend from their bank account, so nothing is counted twice
+- Budgets, and transactions that repeat by themselves
+- Your own reports by date, account and category, shared as PDF or spreadsheet
+- A home screen you arrange, five accent colours, light and dark mode, and months that start on your payday
+- Encrypted backup files, protected by a password you choose
+
+## Privacy
+
+The database is encrypted with a key held in the phone's secure storage. The app has no internet permission. Data leaves the phone only when you share a backup, report or export yourself.
+
+## Building it
+
+Install Flutter 3.50.4, then run `flutter pub get`, `flutter test` and `flutter run`.
+
+Set `SHOTS=/some/folder` when running the tests to save a picture of every screen.
+
+Each push to `main` runs the tests, builds the signed app and publishes it under [Releases](https://github.com/hasanawas/MoneyManager-/releases). That needs two repository secrets: `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. Updates only install over a version signed with the same key, so keep a copy of it.
+
+## Known limits
+
+- One currency at a time.
+- PDF reports can't draw Sinhala, Tamil, Arabic or emoji. Spreadsheet exports can.
+
+Figtree is used under the SIL Open Font License, in `assets/fonts/OFL.txt`.

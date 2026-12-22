@@ -1,0 +1,378 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wallet_wise/app.dart';
+import 'package:wallet_wise/data/models.dart';
+import 'package:wallet_wise/data/store.dart';
+import 'package:wallet_wise/data/vault.dart';
+import 'package:wallet_wise/ui/screens/account_detail.dart';
+import 'package:wallet_wise/ui/screens/account_form.dart';
+import 'package:wallet_wise/ui/screens/categories.dart';
+import 'package:wallet_wise/ui/screens/customize_home.dart';
+import 'package:wallet_wise/ui/screens/insights.dart';
+import 'package:wallet_wise/ui/screens/report_form.dart';
+import 'package:wallet_wise/ui/screens/reports.dart';
+import 'package:wallet_wise/ui/screens/settings.dart';
+import 'package:wallet_wise/ui/screens/transaction_form.dart';
+import 'package:wallet_wise/ui/theme.dart';
+import 'package:wallet_wise/ui/widgets/common.dart';
+import 'package:wallet_wise/ui/widgets/lock_gate.dart';
+
+import 'helpers.dart';
+
+/// Set SHOTS to a folder to save a picture of every screen there.
+final shots = Platform.environment['SHOTS'];
+
+Future<void> loadFonts() async {
+  Future<ByteData> file(String path) async =>
+      ByteData.sublistView(await File(path).readAsBytes());
+  final figtree = FontLoader('Figtree');
+  for (final w in [400, 500, 600, 700]) {
+    figtree.addFont(file('assets/fonts/Figtree-$w.ttf'));
+  }
+  await figtree.load();
+  final sdk = Platform.environment['FLUTTER_ROOT'];
+  if (sdk != null) {
+    await (FontLoader('MaterialIcons')..addFont(
+          file(
+            '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+          ),
+        ))
+        .load();
+  }
+}
+
+MoneyStore sampleStore() {
+  final s = newStore()
+    ..setSetting('onboarded', '1')
+    ..saveAccount(
+      const Account(
+        id: 'bank',
+        name: 'Commercial Bank',
+        type: AccountType.bank,
+        last4: '4821',
+        openingBalance: 18450000,
+      ),
+    )
+    ..saveAccount(
+      const Account(
+        id: 'savings',
+        name: 'Rainy day',
+        type: AccountType.savings,
+        openingBalance: 42000000,
+        style: 1,
+      ),
+    )
+    ..saveAccount(
+      const Account(
+        id: 'cash',
+        name: 'Wallet cash',
+        type: AccountType.cash,
+        openingBalance: 1250000,
+        style: 2,
+      ),
+    )
+    ..saveAccount(
+      const Account(
+        id: 'card',
+        name: 'Visa Platinum',
+        type: AccountType.creditCard,
+        last4: '9034',
+        creditLimit: 50000000,
+        statementDay: 15,
+        dueDay: 25,
+      ),
+    )
+    ..saveAccount(
+      const Account(
+        id: 'debit',
+        name: 'Everyday debit',
+        type: AccountType.debitCard,
+        last4: '1177',
+        linkedAccountId: 'bank',
+        style: 3,
+      ),
+    );
+  for (var m = 0; m < 6; m++) {
+    s.saveTransaction(
+      tx(
+        TxKind.income,
+        24000000 - m * 400000,
+        'bank',
+        DateTime(2026, 12 - m),
+        category: 'salary',
+        payee: 'Monthly salary',
+      ),
+    );
+    s.saveTransaction(
+      tx(
+        TxKind.expense,
+        6500000,
+        'bank',
+        DateTime(2026, 12 - m, 2),
+        category: 'home',
+        payee: 'Rent',
+      ),
+    );
+    s.saveTransaction(
+      tx(
+        TxKind.expense,
+        2150000 + m * 310000,
+        'card',
+        DateTime(2026, 12 - m, 8),
+        category: 'groceries',
+        payee: 'Keells',
+      ),
+    );
+  }
+  s
+    ..saveTransaction(
+      tx(
+        TxKind.expense,
+        840000,
+        'card',
+        d(2026, 12, 12),
+        category: 'eating-out',
+        payee: 'Ministry of Crab',
+      ),
+    )
+    ..saveTransaction(
+      tx(
+        TxKind.expense,
+        320000,
+        'bank',
+        d(2026, 12, 19),
+        category: 'transport',
+        card: 'debit',
+        payee: 'PickMe',
+      ),
+    )
+    ..saveTransaction(
+      tx(TxKind.transfer, 2000000, 'bank', d(2026, 12, 20), to: 'savings'),
+    )
+    ..saveTransaction(
+      tx(
+        TxKind.expense,
+        129900,
+        'card',
+        d(2026, 11, 28),
+        category: 'fun',
+        payee: 'Netflix',
+      ),
+      repeat: Repeat.monthly,
+    )
+    ..saveTransaction(
+      tx(
+        TxKind.expense,
+        195000,
+        'cash',
+        d(2026, 12, 23),
+        category: 'eating-out',
+        payee: 'Lunch',
+      ),
+    )
+    ..setBudget('groceries', 2500000)
+    ..setBudget('eating-out', 900000)
+    ..setBudget('transport', 1500000);
+  return s;
+}
+
+void main() {
+  setUpAll(loadFonts);
+
+  Future<void> start(
+    WidgetTester tester,
+    MoneyStore store, {
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = const Size(360, 780) * 2;
+    tester.view.devicePixelRatio = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('walletwise/privacy'),
+      (_) async => null,
+    );
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('all'),
+        child: WalletWiseApp(store: store),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> shoot(WidgetTester tester, String name) async {
+    expect(tester.takeException(), isNull, reason: name);
+    if (shots == null) return;
+    await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const Key('all')),
+      );
+      final image = await boundary.toImage(pixelRatio: 1.5);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('$shots/$name.png').writeAsBytes(png!.buffer.asUint8List());
+    });
+  }
+
+  Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+  testWidgets('a new person can set up and record spending', (tester) async {
+    final store = newStore();
+    await start(tester, store);
+    await shoot(tester, '00-welcome');
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    await shoot(tester, '01-empty');
+    await tester.tap(find.text('Add an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Name'), 'My bank');
+    await tester.enterText(field('Balance now'), '5,000');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add account'));
+    await tester.pumpAndSettle();
+    expect(store.netPosition, 500000);
+
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an amount'), findsOneWidget);
+    await tester.enterText(field('Amount'), '1250.50');
+    await tester.tap(find.text('Groceries'));
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
+    expect(store.netPosition, 374950);
+    expect(store.transactions.single.categoryId, 'groceries');
+    expect(find.textContaining('3,749.50'), findsWidgets);
+  });
+
+  testWidgets('paying a card fills in what is due', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final owed = store.totalOwe,
+        due = store.statusOf(store.account('card')!).due;
+    expect(due, greaterThan(0));
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Visa Platinum'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay card'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add transfer'));
+    await tester.pumpAndSettle();
+    expect(store.totalOwe, owed - due);
+    expect(store.statusOf(store.account('card')!).due, 0);
+  });
+
+  testWidgets('deleting can be undone', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final before = store.netPosition;
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lunch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    expect(store.netPosition, before + 195000);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.netPosition, before);
+  });
+
+  testWidgets('the home screen shows only what was chosen', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    expect(find.text('This month'), findsOneWidget);
+    store.setSetting('home', 'accounts');
+    await tester.pumpAndSettle();
+    expect(find.text('This month'), findsNothing);
+    expect(find.text('Rainy day'), findsOneWidget);
+  });
+
+  testWidgets('the lock covers everything until opened', (tester) async {
+    final store = sampleStore()..setSetting('lock', '1');
+    var answer = UnlockResult.refused;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('walletwise/privacy'),
+      (_) async => null,
+    );
+    await tester.pumpWidget(
+      Money(
+        store: store,
+        child: MaterialApp(
+          theme: moneyTheme(Brightness.light),
+          home: LockGate(ask: (_) async => answer, child: const Text('Secret')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet Wise is locked'), findsOneWidget);
+    answer = UnlockResult.unlocked;
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet Wise is locked'), findsNothing);
+  });
+
+  Future<void> tour(
+    WidgetTester tester,
+    MoneyStore store,
+    String prefix,
+  ) async {
+    await shoot(tester, '$prefix-overview');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await shoot(tester, '$prefix-overview2');
+    for (final tab in ['Activity', 'Accounts', 'Plan', 'Reports']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      await shoot(tester, '$prefix-${tab.toLowerCase()}');
+    }
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    for (final (name, screen) in <(String, Widget)>[
+      ('expense', const TransactionForm()),
+      ('transfer', const TransactionForm(kind: TxKind.transfer)),
+      ('card', const AccountDetail('card')),
+      ('bank', const AccountDetail('bank')),
+      ('insights', const Insights()),
+      ('report', const ReportView('spending')),
+      ('report-form', const ReportForm()),
+      ('account-form', AccountForm(existing: store.account('card'))),
+      ('settings', const Settings()),
+      ('categories', const Categories()),
+      ('home-parts', const CustomizeHome()),
+    ]) {
+      nav.push(MaterialPageRoute<void>(builder: (_) => screen));
+      await tester.pumpAndSettle();
+      await shoot(tester, '$prefix-$name');
+      nav.pop();
+      await tester.pumpAndSettle();
+    }
+  }
+
+  testWidgets('every screen fits, light', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tour(tester, store, 'light');
+  });
+
+  testWidgets('every screen fits, dark', (tester) async {
+    final store = sampleStore()
+      ..setSetting('theme', 'dark')
+      ..setSetting('accent', 'violet')
+      ..setSetting('month_start', '25');
+    await start(tester, store);
+    await tour(tester, store, 'dark');
+  });
+
+  testWidgets('every screen fits, large text', (tester) async {
+    final store = sampleStore();
+    await start(tester, store, scale: 1.6);
+    await tour(tester, store, 'large');
+  });
+}

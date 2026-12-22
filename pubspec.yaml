@@ -1,0 +1,47 @@
+name: wallet_wise
+description: "Track money across bank accounts, cards and cash, privately on your phone."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  sqlite3: ^3.9.3
+  path_provider: ^2.1.7
+  path: ^1.9.1
+  local_auth: ^3.0.4
+  flutter_secure_storage: ^11.2.0
+  intl: ^0.20.3
+  share_plus: ^13.3.1
+  file_picker: ^13.6.3
+  cryptography: ^2.9.0
+  pdf: ^3.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/
+  fonts:
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-400.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-500.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-600.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-700.ttf
+          weight: 700
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

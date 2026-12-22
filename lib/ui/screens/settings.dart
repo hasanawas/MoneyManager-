@@ -1,0 +1,244 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/dates.dart';
+import '../../data/vault.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'backup_actions.dart';
+import 'categories.dart';
+import 'customize_home.dart';
+import 'welcome.dart' show pickCurrency;
+
+class Settings extends StatelessWidget {
+  const Settings({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Money.of(context);
+    final backup = store.lastBackup;
+
+    Widget group(List<Widget> rows) => Panel(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(children: rows),
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          const SectionTitle('Privacy'),
+          group([
+            SwitchListTile(
+              secondary: const Icon(Icons.fingerprint),
+              title: const Text('App lock'),
+              subtitle: const Text(
+                'Ask for your fingerprint, face or phone PIN',
+              ),
+              value: store.lockEnabled,
+              onChanged: (on) => _setLock(context, on),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.visibility_off_outlined),
+              title: const Text('Hide amounts'),
+              value: store.hideAmounts,
+              onChanged: (on) => store.setSetting('hide', on ? '1' : '0'),
+            ),
+          ]),
+          const SectionTitle('Your data'),
+          group([
+            ListTile(
+              leading: const Icon(Icons.backup_outlined),
+              title: const Text('Back up'),
+              subtitle: Text(
+                backup == null
+                    ? 'No backup yet. If you lose this phone, your data goes with it.'
+                    : 'Last backup ${friendlyDay(backup, store.today).toLowerCase()}',
+              ),
+              onTap: () => makeBackup(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.restore),
+              title: const Text('Restore a backup'),
+              onTap: () => restoreBackup(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.table_chart_outlined),
+              title: const Text('Export to a spreadsheet'),
+              onTap: () => exportSpreadsheet(context),
+            ),
+          ]),
+          const SectionTitle('Make it yours'),
+          group([
+            ListTile(
+              leading: const Icon(Icons.dashboard_customize_outlined),
+              title: const Text('Your home screen'),
+              onTap: () => open<void>(context, const CustomizeHome()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_outlined),
+              title: const Text('Month starts on'),
+              subtitle: Text(
+                store.monthStart == 1
+                    ? 'Day 1. Pick your payday to match budgets and reports to it.'
+                    : 'Day ${store.monthStart}. This month is ${store.month()}.',
+              ),
+              onTap: () => _setMonthStart(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.sell_outlined),
+              title: const Text('Categories'),
+              onTap: () => open<void>(context, const Categories()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.payments_outlined),
+              title: const Text('Currency'),
+              subtitle: Text('${store.currency.name} (${store.currency.code})'),
+              onTap: () => _setCurrency(context),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final a in Accent.values)
+                    ChoiceChip(
+                      avatar: CircleAvatar(backgroundColor: a.strong),
+                      showCheckmark: false,
+                      label: Text(a.label),
+                      selected: a == context.shades.accent,
+                      onSelected: (_) => store.setSetting('accent', a.name),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'system', label: Text('Auto')),
+                  ButtonSegment(value: 'light', label: Text('Light')),
+                  ButtonSegment(value: 'dark', label: Text('Dark')),
+                ],
+                selected: {store.themeName},
+                onSelectionChanged: (s) => store.setSetting('theme', s.first),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Open-source licences'),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'Wallet Wise Money Manager',
+              ),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: context.shades.alert,
+              minimumSize: const Size(0, 48),
+            ),
+            onPressed: () async {
+              if (await confirm(
+                    context,
+                    title: 'Erase everything?',
+                    body:
+                        'This deletes every account and transaction on this phone. '
+                        'Only a backup can bring them back.',
+                    action: 'Erase',
+                  ) &&
+                  context.mounted) {
+                Navigator.popUntil(context, (r) => r.isFirst);
+                store.eraseAll();
+                PhoneLock.hideFromRecents(false);
+              }
+            },
+            child: const Text('Erase all data'),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Your data is encrypted on this phone. The app can’t use the internet, '
+            'so nothing is sent anywhere unless you share a file yourself.',
+            textAlign: TextAlign.center,
+            style: context.text.bodySmall?.copyWith(
+              color: context.shades.quiet,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setLock(BuildContext context, bool on) async {
+    final store = Money.read(context);
+    if (on && !await PhoneLock.available()) {
+      if (context.mounted) {
+        notify(context, 'First set a screen lock in your phone’s settings.');
+      }
+      return;
+    }
+    // Asked both ways: turning it off must also take the owner.
+    final result = await PhoneLock.ask(
+      on ? 'Turn on app lock' : 'Turn off app lock',
+    );
+    if (result == UnlockResult.unlocked ||
+        (!on && result == UnlockResult.noScreenLock)) {
+      store.setSetting('lock', on ? '1' : '0');
+      await PhoneLock.hideFromRecents(on);
+    } else if (on && result == UnlockResult.noScreenLock && context.mounted) {
+      notify(context, 'First set a screen lock in your phone’s settings.');
+    }
+  }
+
+  Future<void> _setMonthStart(BuildContext context) async {
+    final store = Money.read(context);
+    final day = await showModalBottomSheet<int>(
+      context: context,
+      builder: (context) => ListView(
+        children: [
+          for (var d = 1; d <= 28; d++)
+            ListTile(
+              title: Text('Day $d'),
+              trailing: d == store.monthStart ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, d),
+            ),
+        ],
+      ),
+    );
+    if (day != null) store.setSetting('month_start', '$day');
+  }
+
+  Future<void> _setCurrency(BuildContext context) async {
+    final store = Money.read(context);
+    final inUse = store.accounts.isNotEmpty;
+    final picked = await pickCurrency(
+      context,
+      store.currency,
+      decimals: inUse ? store.currency.decimals : null,
+    );
+    if (picked == null ||
+        picked.code == store.currency.code ||
+        !context.mounted) {
+      return;
+    }
+    if (inUse &&
+        !await confirm(
+          context,
+          title: 'Change to ${picked.code}?',
+          body:
+              'Only the symbol changes. Amounts stay the same numbers and are not '
+              'converted.',
+          action: 'Change',
+        )) {
+      return;
+    }
+    store.setSetting('currency', picked.code);
+  }
+}

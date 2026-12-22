@@ -1,0 +1,417 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' hide Category;
+
+import '../core/dates.dart';
+import '../core/money.dart';
+import 'calc.dart';
+import 'database.dart';
+import 'models.dart';
+import 'report.dart';
+
+final _random = Random.secure();
+
+String newId() => List.generate(
+  16,
+  (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+).join();
+
+/// Everything the screens show. Reads come from memory; each change is written
+/// to the database first, then reloaded, so the two can't drift apart.
+class MoneyStore extends ChangeNotifier {
+  MoneyStore(this._db, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now {
+    if (_db.all('categories').isEmpty) {
+      _db.atomically(() {
+        for (final c in Category.defaults) {
+          _db.put('categories', c.toMap());
+        }
+      });
+    }
+    _load();
+    postDueRecurring();
+  }
+
+  final MoneyDatabase _db;
+  final DateTime Function() _clock;
+
+  List<Account> accounts = [];
+  List<Category> categories = [];
+
+  /// Newest first.
+  List<Tx> transactions = [];
+  Map<String, int> budgets = {};
+  List<Recurring> recurring = [];
+  Map<String, String> _settings = {};
+  Map<String, int> _balances = {};
+
+  DateTime get today => dayOf(_clock());
+
+  /// The current month, or an earlier one, as the person counts months.
+  Period month([int back = 0]) =>
+      moneyMonth(today, startDay: monthStart, back: back);
+
+  void _load() {
+    accounts = _db.all('accounts').map(Account.fromMap).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    categories = _db.all('categories').map(Category.fromMap).toList()
+      ..sort((a, b) {
+        if (a.isFallback != b.isFallback) return a.isFallback ? 1 : -1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    transactions = _db.all('transactions').map(Tx.fromMap).toList()
+      ..sort((a, b) {
+        final byDate = b.date.compareTo(a.date);
+        return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+      });
+    budgets = {
+      for (final m in _db.all('budgets')) m['id'] as String: m['amount'] as int,
+    };
+    recurring = _db.all('recurring').map(Recurring.fromMap).toList()
+      ..sort((a, b) => a.next.compareTo(b.next));
+    _settings = {
+      for (final m in _db.all('settings'))
+        m['id'] as String: m['value'] as String,
+    };
+    _balances = {for (final a in accounts) a.id: a.openingBalance};
+    for (final t in transactions) {
+      _balances[t.accountId] =
+          _balances[t.accountId]! + t.effectOn(t.accountId);
+      if (t.toAccountId case final to?) {
+        _balances[to] = _balances[to]! + t.effectOn(to);
+      }
+    }
+  }
+
+  void _change(void Function() work) {
+    _db.atomically(work);
+    _load();
+    notifyListeners();
+  }
+
+  // Lookups
+
+  Account? account(String? id) => accounts.where((a) => a.id == id).firstOrNull;
+  Category? category(String? id) =>
+      categories.where((c) => c.id == id).firstOrNull;
+  Tx? transaction(String id) =>
+      transactions.where((t) => t.id == id).firstOrNull;
+
+  /// For a debit card, the balance of the account it spends from.
+  int balance(Account a) =>
+      _balances[a.isDebitCard ? a.linkedAccountId : a.id] ?? 0;
+
+  Iterable<Account> get activeAccounts => accounts.where((a) => !a.archived);
+  Iterable<Account> get moneyAccounts =>
+      activeAccounts.where((a) => a.holdsMoney);
+  Iterable<Account> get creditCards => activeAccounts.where((a) => a.isCredit);
+
+  int get totalHave => _total(positive: true);
+  int get totalOwe => -_total(positive: false);
+  int get netPosition => totalHave - totalOwe;
+
+  int _total({required bool positive}) => moneyAccounts
+      .map(balance)
+      .where((b) => positive ? b > 0 : b < 0)
+      .fold(0, (a, b) => a + b);
+
+  CardStatus statusOf(Account card) => cardStatus(card, transactions, today);
+
+  bool isUsed(String accountId) =>
+      transactions.any((t) => t.touches(accountId)) ||
+      recurring.any((r) => r.template.touches(accountId)) ||
+      accounts.any((a) => a.linkedAccountId == accountId);
+
+  /// The account used last, to save a tap on the next entry.
+  Account? get lastUsedAccount {
+    for (final t in transactions) {
+      if (t.kind == TxKind.adjustment) continue;
+      final a = account(t.cardId ?? t.accountId);
+      if (a != null && !a.archived) return a;
+    }
+    return activeAccounts.firstOrNull;
+  }
+
+  /// Where money for [to] came from last time, or else the fullest account.
+  Account? usualPayerOf(Account to) {
+    for (final t in transactions) {
+      if (t.kind != TxKind.transfer || t.toAccountId != to.id) continue;
+      final a = account(t.accountId);
+      if (a != null && !a.archived) return a;
+    }
+    final others =
+        moneyAccounts.where((a) => a.id != to.id && !a.isCredit).toList()
+          ..sort((a, b) => balance(b).compareTo(balance(a)));
+    return others.firstOrNull;
+  }
+
+  // Changes
+
+  void saveAccount(Account a) => _change(() => _db.put('accounts', a.toMap()));
+
+  void deleteAccount(String id) {
+    if (isUsed(id)) throw StateError('Account is in use');
+    _change(() => _db.remove('accounts', id));
+  }
+
+  /// [fee] is recorded as its own expense, so it shows up in spending.
+  void saveTransaction(Tx t, {int fee = 0, Repeat? repeat}) => _change(() {
+    _db.put('transactions', t.toMap());
+    if (fee > 0) {
+      _db.put(
+        'transactions',
+        Tx(
+          id: newId(),
+          kind: TxKind.expense,
+          amount: fee,
+          accountId: t.accountId,
+          categoryId: categories.any((c) => c.id == 'fees')
+              ? 'fees'
+              : Category.otherExpense,
+          date: t.date,
+          payee: 'Transfer fee',
+          createdAt: t.createdAt + 1,
+        ).toMap(),
+      );
+    }
+    if (repeat != null) {
+      _db.put(
+        'recurring',
+        Recurring(
+          id: newId(),
+          template: t,
+          repeat: repeat,
+          start: t.date,
+          done: 1,
+        ).toMap(),
+      );
+      _postDue();
+    }
+  });
+
+  void deleteTransaction(String id) =>
+      _change(() => _db.remove('transactions', id));
+
+  /// Records the difference between the real balance and the one shown.
+  void updateBalance(Account a, int actual) {
+    final difference = actual - balance(a);
+    if (difference == 0) return;
+    saveTransaction(
+      Tx(
+        id: newId(),
+        kind: TxKind.adjustment,
+        amount: difference,
+        accountId: a.id,
+        date: today,
+        createdAt: _clock().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  void saveCategory(Category c) =>
+      _change(() => _db.put('categories', c.toMap()));
+
+  /// Its transactions move to "Other".
+  void deleteCategory(Category c) {
+    if (c.isFallback) throw StateError('This category is always needed');
+    final other = c.income ? Category.otherIncome : Category.otherExpense;
+    final updated = [
+      for (final r in reports) r.replacingCategory(c.id, other).toJson(),
+    ];
+    _change(() {
+      _db.put('settings', {'id': 'reports', 'value': jsonEncode(updated)});
+      for (final t in transactions.where((t) => t.categoryId == c.id)) {
+        _db.put('transactions', {...t.toMap(), 'category_id': other});
+      }
+      for (final r in recurring.where((r) => r.template.categoryId == c.id)) {
+        _db.put('recurring', {...r.toMap(), 'category_id': other});
+      }
+      _db.remove('budgets', c.id);
+      _db.remove('categories', c.id);
+    });
+  }
+
+  void setBudget(String categoryId, int? amount) => _change(() {
+    if (amount == null || amount == 0) {
+      _db.remove('budgets', categoryId);
+    } else {
+      _db.put('budgets', {'id': categoryId, 'amount': amount});
+    }
+  });
+
+  void deleteRecurring(String id) => _change(() => _db.remove('recurring', id));
+
+  void setRecurringPaused(Recurring r, bool paused) {
+    var next = r.copyWith(paused: paused);
+    // Resuming skips what fell inside the pause instead of adding it all.
+    while (!paused && next.next.isBefore(today)) {
+      next = next.copyWith(done: next.done + 1);
+    }
+    _change(() => _db.put('recurring', next.toMap()));
+    if (!paused) postDueRecurring();
+  }
+
+  /// Adds every repeating transaction that has come due since the last visit.
+  void postDueRecurring() {
+    if (recurring.any((r) => !r.paused && !r.next.isAfter(today))) {
+      _change(_postDue);
+    }
+  }
+
+  void _postDue() {
+    for (final row in _db.all('recurring')) {
+      var r = Recurring.fromMap(row);
+      if (r.paused) continue;
+      while (!r.next.isAfter(today)) {
+        _db.put('transactions', {
+          ...r.template.toMap(),
+          'id': newId(),
+          'date': isoDay(r.next),
+          'created_at': _clock().millisecondsSinceEpoch,
+        });
+        r = r.copyWith(done: r.done + 1);
+      }
+      _db.put('recurring', r.toMap());
+    }
+  }
+
+  // Settings
+
+  bool get onboarded => _settings['onboarded'] == '1';
+  Currency get currency => Currency.byCode(_settings['currency'] ?? 'LKR');
+  String get themeName => _settings['theme'] ?? 'system';
+  bool get lockEnabled => _settings['lock'] == '1';
+  bool get hideAmounts => _settings['hide'] == '1';
+  int get monthStart =>
+      int.tryParse(_settings['month_start'] ?? '')?.clamp(1, 28) ?? 1;
+  String get accentName => _settings['accent'] ?? '';
+
+  /// The parts of the home screen that are switched on, in order.
+  List<String>? get homeSections => _settings['home']?.split(',');
+
+  List<ReportSpec> get reports => switch (_settings['reports']) {
+    final s? => [
+      for (final r in jsonDecode(s) as List)
+        ReportSpec.fromJson(r as Map<String, Object?>),
+    ],
+    null => ReportSpec.starters,
+  };
+
+  void saveReport(ReportSpec r) {
+    final all = reports;
+    final at = all.indexWhere((x) => x.id == r.id);
+    _saveReports([
+      ...all.take(at < 0 ? all.length : at),
+      r,
+      if (at >= 0) ...all.skip(at + 1),
+    ]);
+  }
+
+  void deleteReport(String id) =>
+      _saveReports(reports.where((r) => r.id != id).toList());
+
+  void _saveReports(List<ReportSpec> all) =>
+      setSetting('reports', jsonEncode([for (final r in all) r.toJson()]));
+
+  DateTime? get lastBackup => switch (_settings['last_backup']) {
+    final s? => parseDay(s),
+    null => null,
+  };
+
+  void setSetting(String id, String value) =>
+      _change(() => _db.put('settings', {'id': id, 'value': value}));
+
+  // Backup
+
+  Map<String, Object?> export() => {
+    'format': 1,
+    for (final table in MoneyDatabase.tables)
+      table: [
+        for (final row in _db.all(table))
+          // The lock depends on this phone, so it doesn't travel.
+          if (!(table == 'settings' && (row['id'] == 'lock'))) row,
+      ],
+  };
+
+  /// Replaces everything with [data]. Leaves what's there if [data] is bad.
+  void import(Map<String, Object?> data) {
+    if (data['format'] != 1) {
+      throw const FormatException('Made by a newer version of the app');
+    }
+    List<Map<String, Object?>> rows(String table) => (data[table] as List)
+        .map((r) => (r as Map).cast<String, Object?>())
+        .toList();
+
+    // Reading every row first rejects anything malformed. Writing the models
+    // back, not the raw rows, keeps unknown column names out of the SQL.
+    final clean = {
+      'accounts': [
+        for (final r in rows('accounts')) Account.fromMap(r).toMap(),
+      ],
+      'categories': [
+        for (final r in rows('categories')) Category.fromMap(r).toMap(),
+      ],
+      'transactions': [
+        for (final r in rows('transactions')) Tx.fromMap(r).toMap(),
+      ],
+      'budgets': [
+        for (final r in rows('budgets'))
+          {'id': r['id'] as String, 'amount': r['amount'] as int},
+      ],
+      'recurring': [
+        for (final r in rows('recurring')) Recurring.fromMap(r).toMap(),
+      ],
+      'settings': [
+        for (final r in rows('settings'))
+          {'id': r['id'] as String, 'value': r['value'] as String},
+      ],
+    };
+    final lock = lockEnabled;
+    _change(() {
+      _db.clear();
+      for (final table in MoneyDatabase.tables) {
+        for (final row in clean[table]!) {
+          _db.put(table, row);
+        }
+      }
+      if (lock) _db.put('settings', {'id': 'lock', 'value': '1'});
+    });
+    postDueRecurring();
+  }
+
+  void eraseAll() => _change(() {
+    _db.clear();
+    for (final c in Category.defaults) {
+      _db.put('categories', c.toMap());
+    }
+  });
+
+  String toCsv([Iterable<Tx>? only]) {
+    String cell(String s) {
+      // A leading = + - @ would run as a formula in a spreadsheet.
+      final safe = RegExp(r'^[=+\-@\t\r]').hasMatch(s) ? "'$s" : s;
+      return '"${safe.replaceAll('"', '""')}"';
+    }
+
+    String amount(int minor) =>
+        '${minor < 0 ? '-' : ''}${currency.number(minor).replaceAll(',', '')}';
+
+    final lines = [
+      'Date,Type,Amount (${currency.code}),Account,To account,Card,Category,Name,Note',
+      for (final t in only ?? transactions)
+        [
+          isoDay(t.date),
+          t.kind.label,
+          amount(t.kind == TxKind.expense ? -t.amount : t.amount),
+          cell(account(t.accountId)?.name ?? ''),
+          cell(account(t.toAccountId)?.name ?? ''),
+          cell(account(t.cardId)?.name ?? ''),
+          cell(category(t.categoryId)?.name ?? ''),
+          cell(t.payee),
+          cell(t.note),
+        ].join(','),
+    ];
+    return '${lines.join('\r\n')}\r\n';
+  }
+}

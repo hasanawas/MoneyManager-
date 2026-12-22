@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The database key can't leave the phone, so a copied database is useless.
+     People move their data with the app's own encrypted backup. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="root" path="."/></cloud-backup>
+    <device-transfer><exclude domain="root" path="."/></device-transfer>
+</data-extraction-rules>
