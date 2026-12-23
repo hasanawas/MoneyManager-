@@ -11,6 +11,7 @@ import 'change_currency.dart';
 import 'customize_home.dart';
 import 'privacy.dart';
 import 'profile.dart';
+import 'themes.dart';
 import 'welcome.dart' show pickCurrency;
 
 class Settings extends StatelessWidget {
@@ -90,6 +91,19 @@ class Settings extends StatelessWidget {
           const SectionTitle('Make it yours'),
           group([
             ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Theme'),
+              subtitle: Text(
+                '${context.shades.accent.label}, '
+                '${switch (store.themeName) {
+                  'light' => 'light',
+                  'dark' => 'dark',
+                  _ => 'light or dark like your phone',
+                }}',
+              ),
+              onTap: () => open<void>(context, const Themes()),
+            ),
+            ListTile(
               leading: const Icon(Icons.dashboard_customize_outlined),
               title: const Text('Your home screen'),
               onTap: () => open<void>(context, const CustomizeHome()),
@@ -119,35 +133,6 @@ class Settings extends StatelessWidget {
               title: const Text('Currency'),
               subtitle: Text('${store.currency.name} (${store.currency.code})'),
               onTap: () => _setCurrency(context),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  for (final a in Accent.values)
-                    ChoiceChip(
-                      avatar: CircleAvatar(backgroundColor: a.strong),
-                      showCheckmark: false,
-                      label: Text(a.label),
-                      selected: a == context.shades.accent,
-                      onSelected: (_) => store.setSetting('accent', a.name),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 'system', label: Text('Auto')),
-                  ButtonSegment(value: 'light', label: Text('Light')),
-                  ButtonSegment(value: 'dark', label: Text('Dark')),
-                ],
-                selected: {store.themeName},
-                onSelectionChanged: (s) => store.setSetting('theme', s.first),
-              ),
             ),
             ListTile(
               leading: const Icon(Icons.privacy_tip_outlined),

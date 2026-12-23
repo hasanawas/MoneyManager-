@@ -83,7 +83,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       if (_locked)
         Positioned.fill(
           child: Material(
-            color: Brand.midnight,
+            color: context.shades.accent.base,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: context.shades.accent.horizon,
