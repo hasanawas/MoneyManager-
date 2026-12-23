@@ -312,6 +312,28 @@ class MoneyStore extends ChangeNotifier {
       int.tryParse(_settings['month_start'] ?? '')?.clamp(1, 28) ?? 1;
   String get accentName => _settings['accent'] ?? '';
 
+  /// The pages in the menu bar, in order. Null until the person chooses.
+  List<String>? get tabs => _settings['tabs']?.split(',');
+
+  String get ownerName => _settings['name'] ?? '';
+
+  /// The person's picture, small and square.
+  Uint8List? get photo {
+    final text = _settings['photo'] ?? '';
+    // Kept while it's the same, so the picture isn't read again on each redraw.
+    if (text != _photoText) {
+      _photoText = text;
+      _photo = text.isEmpty ? null : base64Decode(text);
+    }
+    return _photo;
+  }
+
+  set photo(Uint8List? png) =>
+      setSetting('photo', png == null ? '' : base64Encode(png));
+
+  String _photoText = '';
+  Uint8List? _photo;
+
   /// The parts of the home screen that are switched on, in order.
   List<String>? get homeSections => _settings['home']?.split(',');
 

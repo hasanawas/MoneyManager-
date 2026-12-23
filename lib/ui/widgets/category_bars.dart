@@ -4,11 +4,19 @@ import '../theme.dart';
 import 'common.dart';
 
 class BarRow {
-  const BarRow(this.label, this.amount, {this.icon, this.note, this.onTap});
+  const BarRow(
+    this.label,
+    this.amount, {
+    this.icon,
+    this.iconColor,
+    this.note,
+    this.onTap,
+  });
 
   final String label;
   final int amount;
   final IconData? icon;
+  final Color? iconColor;
   final String? note;
   final VoidCallback? onTap;
 }
@@ -51,7 +59,11 @@ class RankedBars extends StatelessWidget {
                   Row(
                     children: [
                       if (r.icon != null) ...[
-                        Icon(r.icon, size: 20, color: context.shades.quiet),
+                        Icon(
+                          r.icon,
+                          size: 20,
+                          color: r.iconColor ?? context.shades.quiet,
+                        ),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
@@ -118,6 +130,7 @@ class CategoryBars extends StatelessWidget {
           store.category(e.key)?.name ?? 'Other',
           e.value,
           icon: categoryIcon(store.category(e.key)),
+          iconColor: categoryColor(context, store.category(e.key)),
         ),
     ]);
   }

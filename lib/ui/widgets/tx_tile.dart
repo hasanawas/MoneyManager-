@@ -61,7 +61,7 @@ class TxTile extends StatelessWidget {
         TxKind.transfer => Icons.swap_horiz,
         TxKind.adjustment => Icons.tune,
         _ => categoryIcon(category),
-      }),
+      }, color: categoryColor(context, category)),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         details,

@@ -153,20 +153,27 @@ class EmptyState extends StatelessWidget {
 }
 
 class IconBubble extends StatelessWidget {
-  const IconBubble(this.icon, {super.key, this.size = 42});
+  const IconBubble(this.icon, {super.key, this.size = 42, this.color});
 
   final IconData icon;
   final double size;
+
+  /// Null for the app's highlight color.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: context.shades.tint,
+      color: color?.withValues(alpha: .15) ?? context.shades.tint,
       borderRadius: BorderRadius.circular(size * .32),
     ),
-    child: Icon(icon, size: size * .5, color: context.shades.accentInk),
+    child: Icon(
+      icon,
+      size: size * .5,
+      color: color ?? context.shades.accentInk,
+    ),
   );
 }
 
@@ -317,6 +324,10 @@ const categoryIcons = {
 
 IconData categoryIcon(Category? c) =>
     categoryIcons[c?.icon] ?? Icons.more_horiz;
+
+/// The color given to a category, if any.
+Color? categoryColor(BuildContext context, Category? c) =>
+    Tone.values.asNameMap()[c?.color]?.ink(context);
 
 String accountTitle(Account a) =>
     a.last4.isEmpty ? a.name : '${a.name} ·· ${a.last4}';

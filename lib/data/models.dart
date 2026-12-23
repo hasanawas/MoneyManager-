@@ -216,12 +216,16 @@ class Category {
     required this.name,
     required this.income,
     required this.icon,
+    this.color,
   });
 
   final String id;
   final String name;
   final bool income;
   final String icon;
+
+  /// The name of a color, or null to follow the app's own.
+  final String? color;
 
   /// Where transactions go when their category is deleted.
   bool get isFallback => id == otherExpense || id == otherIncome;
@@ -233,6 +237,7 @@ class Category {
     'name': name,
     'income': income ? 1 : 0,
     'icon': icon,
+    'color': color,
   };
 
   factory Category.fromMap(Map<String, Object?> m) => Category(
@@ -240,6 +245,7 @@ class Category {
     name: m['name'] as String,
     income: m['income'] == 1,
     icon: m['icon'] as String,
+    color: m['color'] as String?,
   );
 
   static const defaults = [

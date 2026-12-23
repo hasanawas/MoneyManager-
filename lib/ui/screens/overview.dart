@@ -6,6 +6,7 @@ import '../../data/calc.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
+import '../widgets/avatar.dart';
 import '../widgets/category_bars.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
@@ -15,6 +16,7 @@ import 'account_form.dart';
 import 'customize_home.dart';
 import 'insights.dart';
 import 'plan.dart' show BudgetPanel;
+import 'profile.dart';
 import 'reports.dart';
 import 'settings.dart';
 import 'statistics.dart';
@@ -266,6 +268,7 @@ class _RepeatDue extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       leading: IconBubble(
         t.kind == TxKind.transfer ? Icons.swap_horiz : categoryIcon(category),
+        color: categoryColor(context, category),
       ),
       title: Text(
         t.payee.isNotEmpty ? t.payee : category?.name ?? 'Transfer',
@@ -311,13 +314,37 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              const WalletSymbol(size: 28),
-              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Wallet Wise',
-                  style: context.text.titleMedium?.copyWith(
-                    color: Colors.white,
+                child: Semantics(
+                  button: true,
+                  label: 'Your profile',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () => open<void>(context, const Profile()),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          if (store.photo == null && store.ownerName.isEmpty)
+                            const WalletSymbol(size: 28)
+                          else
+                            Avatar(store, size: 40),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              store.ownerName.isEmpty
+                                  ? 'Wallet Wise'
+                                  : store.ownerName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

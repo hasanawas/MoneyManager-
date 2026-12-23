@@ -36,15 +36,14 @@ class MoneyDatabase {
       // can't damage the file or lose anything saved.
       db.execute('PRAGMA journal_mode = WAL');
       db.execute('PRAGMA synchronous = NORMAL');
-      if (version == 0) {
+      if (version <= _upgrades.length) {
         db.execute('BEGIN');
-        db.execute(_schema);
-        db.execute('PRAGMA user_version = 2');
-        db.execute('COMMIT');
-      } else if (version == 1) {
-        db.execute('BEGIN');
-        db.execute(_originals);
-        db.execute('PRAGMA user_version = 2');
+        if (version == 0) {
+          db.execute(_schema);
+        } else {
+          _upgrades.skip(version - 1).forEach(db.execute);
+        }
+        db.execute('PRAGMA user_version = ${_upgrades.length + 1}');
         db.execute('COMMIT');
       }
       return MoneyDatabase._(db);
@@ -54,11 +53,15 @@ class MoneyDatabase {
     }
   }
 
-  /// Version 2: what a transaction was before the currency changed.
-  static const _originals = '''
+  /// What turns a file of each older version into the next one, from version 1.
+  static const _upgrades = [
+    // What a transaction was before the currency changed.
+    '''
 ALTER TABLE transactions ADD COLUMN original_amount INTEGER;
 ALTER TABLE transactions ADD COLUMN original_currency TEXT;
-''';
+''',
+    'ALTER TABLE categories ADD COLUMN color TEXT;',
+  ];
 
   static const _schema = '''
 CREATE TABLE accounts (
@@ -70,7 +73,7 @@ CREATE TABLE accounts (
 ) STRICT;
 CREATE TABLE categories (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, income INTEGER NOT NULL,
-  icon TEXT NOT NULL
+  icon TEXT NOT NULL, color TEXT
 ) STRICT;
 CREATE TABLE transactions (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, amount INTEGER NOT NULL,

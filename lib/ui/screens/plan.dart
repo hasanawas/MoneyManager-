@@ -96,7 +96,10 @@ class Plan extends StatelessWidget {
             ),
             for (final c in free)
               ListTile(
-                leading: IconBubble(categoryIcon(c)),
+                leading: IconBubble(
+                  categoryIcon(c),
+                  color: categoryColor(context, c),
+                ),
                 title: Text(c.name),
                 onTap: () => Navigator.pop(context, c),
               ),
@@ -144,7 +147,10 @@ class BudgetPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(categoryIcon(category), color: context.shades.quiet),
+              Icon(
+                categoryIcon(category),
+                color: categoryColor(context, category) ?? context.shades.quiet,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(category.name, style: context.text.titleMedium),
@@ -206,6 +212,7 @@ class _RepeatTile extends StatelessWidget {
             : t.kind == TxKind.transfer
             ? Icons.swap_horiz
             : categoryIcon(category),
+        color: r.paused ? null : categoryColor(context, category),
       ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
