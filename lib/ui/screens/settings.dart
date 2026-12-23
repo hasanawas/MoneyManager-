@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../data/google_backup.dart';
 import '../../data/phone_lock.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
@@ -9,6 +11,7 @@ import 'backup_actions.dart';
 import 'categories.dart';
 import 'change_currency.dart';
 import 'customize_home.dart';
+import 'google_backup_page.dart';
 import 'privacy.dart';
 import 'profile.dart';
 import 'themes.dart';
@@ -67,11 +70,20 @@ class Settings extends StatelessWidget {
           ]),
           const SectionTitle('Your data'),
           group([
+            if (!kIsWeb)
+              ListTile(
+                leading: const Icon(Icons.cloud_outlined),
+                title: const Text('Google backup'),
+                subtitle: Text(googleBackupState(store)),
+                onTap: () => open<void>(context, const GoogleBackupPage()),
+              ),
             ListTile(
               leading: const Icon(Icons.backup_outlined),
-              title: const Text('Back up'),
+              title: const Text('Back up to a file'),
               subtitle: Text(
-                backup == null
+                backup == null && store.googleBackupOn
+                    ? 'Keep a copy anywhere you like'
+                    : backup == null
                     ? 'No backup yet. If you lose this phone, your data goes with it.'
                     : 'Last backup ${friendlyDay(backup, store.today).toLowerCase()}',
               ),
@@ -79,7 +91,7 @@ class Settings extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.restore),
-              title: const Text('Restore a backup'),
+              title: const Text('Restore from a file'),
               onTap: () => restoreBackup(context),
             ),
             ListTile(
@@ -160,11 +172,13 @@ class Settings extends StatelessWidget {
                     title: 'Erase everything?',
                     body:
                         'This deletes every account and transaction on this phone. '
-                        'Only a backup can bring them back.',
+                        'Only a backup can bring them back.'
+                        '${store.lastGoogleBackup == null ? '' : ' Backups in your Google Drive stay there until you delete them.'}',
                     action: 'Erase',
                   ) &&
                   context.mounted) {
                 Navigator.popUntil(context, (r) => r.isFirst);
+                if (store.googleBackupOn) GoogleBackup(store).turnOff();
                 store.eraseAll();
                 PhoneLock.hideFromRecents(false);
               }
@@ -173,8 +187,9 @@ class Settings extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Your data is encrypted on this phone. The app can’t use the internet, '
-            'so nothing is sent anywhere unless you share a file yourself.',
+            'Your data is encrypted on this phone. The app works without internet, '
+            'and nothing is sent anywhere unless you share a file or turn on '
+            'Google backup.',
             textAlign: TextAlign.center,
             style: context.text.bodySmall?.copyWith(
               color: context.shades.quiet,

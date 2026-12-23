@@ -1,6 +1,6 @@
 # Wallet Wise Money Manager
 
-An Android app that shows all your money in one place: bank accounts, savings, cash, digital wallets, credit cards and debit cards. No ads, no sign-up, and no internet access.
+An Android app that shows all your money in one place: bank accounts, savings, cash, digital wallets, credit cards and debit cards. No ads and no sign-up, and it works without internet.
 
 **[Download the latest version](https://github.com/hasanawas/MoneyManager-/raw/download/wallet-wise.apk)** on your phone and open it to install.
 
@@ -19,7 +19,7 @@ An Android app that shows all your money in one place: bank accounts, savings, c
 
 ## Privacy
 
-The database is encrypted with a key held in the phone's secure storage. The app has no internet permission. Data leaves the phone only when you share a backup, report or export yourself. Read the full [privacy policy](PRIVACY.md).
+The database is encrypted with a key held in the phone's secure storage. Data leaves the phone only when you share a backup, report or export yourself, or turn on the optional Google backup, which saves password-encrypted copies in a hidden folder in your own Google Drive ([how to set it up](docs/google-backup.md)). The app uses the internet for nothing else. Read the full [privacy policy](PRIVACY.md).
 
 ## Building it
 

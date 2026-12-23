@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/google_backup.dart';
 import '../../data/phone_lock.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -19,6 +20,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   /// Long enough to pick a backup file or share an export without locking.
   static const _grace = Duration(seconds: 30);
 
+  late final _google = GoogleBackup(Money.read(context));
   late bool _locked;
   bool _asking = false;
   DateTime? _leftAt;
@@ -29,7 +31,10 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _locked = Money.read(context).lockEnabled;
     PhoneLock.hideFromRecents(_locked);
-    if (_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_locked) _unlock();
+      _google.backUpIfDue();
+    });
   }
 
   @override
@@ -44,6 +49,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
 
     final store = Money.read(context)..postDueRecurring();
+    _google.backUpIfDue();
     final away = _leftAt == null
         ? Duration.zero
         : DateTime.now().difference(_leftAt!);

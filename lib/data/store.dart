@@ -306,6 +306,14 @@ class MoneyStore extends ChangeNotifier {
   bool get onboarded => _settings['onboarded'] == '1';
   Currency get currency => Currency.byCode(_settings['currency'] ?? 'LKR');
   String get themeName => _settings['theme'] ?? 'system';
+  bool get googleBackupOn => _settings['google_on'] == '1';
+  set googleBackupOn(bool on) => setSetting('google_on', on ? '1' : '0');
+
+  DateTime? get lastGoogleBackup =>
+      DateTime.tryParse(_settings['google_last'] ?? '');
+  set lastGoogleBackup(DateTime? at) =>
+      setSetting('google_last', at?.toIso8601String() ?? '');
+
   bool get lockEnabled => _settings['lock'] == '1';
   bool get hideAmounts => _settings['hide'] == '1';
   int get monthStart =>
@@ -435,13 +443,15 @@ class MoneyStore extends ChangeNotifier {
 
   // Backup
 
+  /// These depend on this phone, so they neither travel nor get replaced.
+  static const _phoneOnly = {'lock', 'google_on', 'google_last'};
+
   Map<String, Object?> export() => {
     'format': 1,
     for (final table in MoneyDatabase.tables)
       table: [
         for (final row in _db.all(table))
-          // The lock depends on this phone, so it doesn't travel.
-          if (!(table == 'settings' && (row['id'] == 'lock'))) row,
+          if (!(table == 'settings' && _phoneOnly.contains(row['id']))) row,
       ],
   };
 
@@ -475,10 +485,11 @@ class MoneyStore extends ChangeNotifier {
       ],
       'settings': [
         for (final r in rows('settings'))
-          {'id': r['id'] as String, 'value': r['value'] as String},
+          if (!_phoneOnly.contains(r['id']))
+            {'id': r['id'] as String, 'value': r['value'] as String},
       ],
     };
-    final lock = lockEnabled;
+    final stay = {for (final id in _phoneOnly) id: ?_settings[id]};
     _change(() {
       _db.clear();
       for (final table in MoneyDatabase.tables) {
@@ -486,7 +497,9 @@ class MoneyStore extends ChangeNotifier {
           _db.put(table, row);
         }
       }
-      if (lock) _db.put('settings', {'id': 'lock', 'value': '1'});
+      for (final MapEntry(:key, :value) in stay.entries) {
+        _db.put('settings', {'id': key, 'value': value});
+      }
     });
     postDueRecurring();
   }

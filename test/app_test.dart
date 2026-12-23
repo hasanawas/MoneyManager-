@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wallet_wise/app.dart';
 import 'package:wallet_wise/core/money.dart';
 import 'package:wallet_wise/core/photo.dart';
+import 'package:wallet_wise/data/backup.dart';
 import 'package:wallet_wise/data/calc.dart';
+import 'package:wallet_wise/data/google_backup.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
 import 'package:wallet_wise/data/phone_lock.dart';
@@ -20,6 +22,7 @@ import 'package:wallet_wise/ui/screens/overview.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';
 import 'package:wallet_wise/ui/screens/change_currency.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
+import 'package:wallet_wise/ui/screens/google_backup_page.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
 import 'package:wallet_wise/ui/screens/privacy.dart';
 import 'package:wallet_wise/ui/screens/profile.dart';
@@ -190,6 +193,50 @@ MoneyStore sampleStore() {
     ..setBudget('eating-out', 900000)
     ..setBudget('transport', 1500000);
   return s;
+}
+
+/// Keeps the backups in memory instead of asking Google.
+class FakeGoogle extends GoogleBackup {
+  FakeGoogle(super.store);
+
+  final files = <GoogleFile>[];
+  final restored = <String>[];
+  GoogleProblem? problem;
+
+  @override
+  Future<void> connect() async => problem == null ? null : throw problem!;
+
+  @override
+  Future<List<GoogleFile>> list() async => files;
+
+  @override
+  Future<void> turnOn(String password) async {
+    await backUp();
+    store.googleBackupOn = true;
+  }
+
+  @override
+  Future<void> turnOff() async => store.googleBackupOn = false;
+
+  @override
+  Future<void> backUp() async {
+    files.insert(0, GoogleFile('f${files.length}', store.today));
+    store.lastGoogleBackup = store.today;
+  }
+
+  @override
+  Future<void> restore(GoogleFile file, String password) async {
+    if (password != 'correct horse') throw WrongPassword();
+    restored.add(file.id);
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    files.clear();
+    store
+      ..googleBackupOn = false
+      ..lastGoogleBackup = null;
+  }
 }
 
 void main() {
@@ -626,6 +673,7 @@ void main() {
       ('report-form', const ReportForm()),
       ('account-form', AccountForm(existing: store.account('card'))),
       ('settings', const Settings()),
+      ('google', const GoogleBackupPage()),
       ('categories', const Categories()),
       ('currency', ChangeCurrency(Currency.byCode('USD'))),
       ('home-parts', const CustomizeHome()),
@@ -641,6 +689,63 @@ void main() {
       await tester.pumpAndSettle();
     }
   }
+
+  testWidgets('Google backup turns on, restores and deletes', (tester) async {
+    final store = sampleStore();
+    final google = FakeGoogle(store)..problem = GoogleProblem.notAllowed;
+    await start(tester, store);
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => GoogleBackupPage(google: google),
+          ),
+        );
+    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    // Saying no to Google leaves it off.
+    await tap('Back up to Google');
+    expect(find.textContaining('needs your permission'), findsOneWidget);
+    expect(store.googleBackupOn, isFalse);
+
+    google.problem = null;
+    await tap('Back up to Google');
+    await tester.enterText(find.byType(TextFormField).first, 'correct horse');
+    await tester.enterText(find.byType(TextFormField).last, 'correct horse');
+    await tap('Back up');
+    expect(store.googleBackupOn, isTrue);
+    expect(find.text('Last backup today'), findsOneWidget);
+    await shoot(tester, 'google-on');
+
+    await tap('Restore from Google');
+    await shoot(tester, 'google-pick');
+    await tap('Newest');
+    await tap('Replace');
+    await tester.enterText(find.byType(TextFormField), 'nope');
+    await tap('Restore');
+    expect(google.restored, isEmpty);
+
+    // Turning it on again offers the backup that's already there.
+    await tap('Back up to Google');
+    expect(store.googleBackupOn, isFalse);
+    await tap('Back up to Google');
+    expect(find.text('You already have a backup'), findsOneWidget);
+    await tap('Restore');
+    await tap('Replace');
+    await tester.enterText(find.byType(TextFormField), 'correct horse');
+    await tap('Restore');
+    expect(google.restored, ['f0']);
+    await tap('Cancel');
+
+    await tap('Delete Google backups');
+    await tap('Delete');
+    expect(google.files, isEmpty);
+    expect(store.lastGoogleBackup, isNull);
+  });
 
   testWidgets('every screen fits, light', (tester) async {
     final store = sampleStore();

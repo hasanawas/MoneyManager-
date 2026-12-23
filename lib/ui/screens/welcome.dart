@@ -1,14 +1,17 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/money.dart';
+import '../../data/google_backup.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
 import 'backup_actions.dart';
+import 'google_backup_page.dart';
 
 class Welcome extends StatefulWidget {
   const Welcome({super.key});
@@ -120,6 +123,18 @@ class _WelcomeState extends State<Welcome> {
                             onPressed: () => restoreBackup(context),
                             child: const Text('Restore a backup'),
                           ),
+                          if (!kIsWeb)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 52),
+                              ),
+                              onPressed: () => restoreFromGoogle(
+                                context,
+                                GoogleBackup(Money.read(context)),
+                              ),
+                              child: const Text('Restore from Google'),
+                            ),
                         ],
                       ),
                     ),
