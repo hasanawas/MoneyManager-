@@ -31,7 +31,7 @@ class Categories extends StatelessWidget {
       ),
       children: [
         Text(
-          'Tap one to rename it, change its icon or delete it. Drag to reorder.',
+          'Tap one to rename it, change its icon or color, or delete it. Drag to reorder.',
           style: TextStyle(color: context.shades.quiet),
         ),
         for (final income in [false, true]) ...[
@@ -57,7 +57,7 @@ class Categories extends StatelessWidget {
 
     Widget tile(Category c, {Widget? handle}) => ListTile(
       key: ValueKey(c.id),
-      leading: IconBubble(categoryIcon(c)),
+      leading: IconBubble(categoryIcon(c), color: categoryColor(context, c)),
       title: Text(c.name),
       trailing: handle,
       onTap: () => editCategory(context, existing: c, income: income),
@@ -101,6 +101,7 @@ class _CategorySheet extends StatefulWidget {
 class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.existing?.name);
   late String _icon = widget.existing?.icon ?? 'other';
+  late String? _color = widget.existing?.color;
   String? _error;
 
   @override
@@ -126,7 +127,13 @@ class _CategorySheetState extends State<_CategorySheet> {
     }
     final id = widget.existing?.id ?? newId();
     store.saveCategory(
-      Category(id: id, name: name, income: widget.income, icon: _icon),
+      Category(
+        id: id,
+        name: name,
+        income: widget.income,
+        icon: _icon,
+        color: _color,
+      ),
     );
     Navigator.pop(context, id);
   }
@@ -207,6 +214,36 @@ class _CategorySheetState extends State<_CategorySheet> {
                     ),
                     icon: Icon(e.value),
                     onPressed: () => setState(() => _icon = e.key),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text('Color', style: context.text.titleSmall),
+            Wrap(
+              children: [
+                for (final tone in [null, ...Tone.values])
+                  IconButton(
+                    tooltip: tone?.label ?? 'Same as the app',
+                    isSelected: tone?.name == _color,
+                    icon: CircleAvatar(
+                      radius: 15,
+                      backgroundColor:
+                          tone?.ink(context) ?? context.shades.accentInk,
+                      child: tone?.name == _color
+                          ? Icon(
+                              Icons.check,
+                              size: 18,
+                              color: context.shades.page,
+                            )
+                          : tone == null
+                          ? Icon(
+                              Icons.auto_awesome_outlined,
+                              size: 16,
+                              color: context.shades.page,
+                            )
+                          : null,
+                    ),
+                    onPressed: () => setState(() => _color = tone?.name),
                   ),
               ],
             ),

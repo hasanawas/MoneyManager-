@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dates.dart';
 import '../../data/phone_lock.dart';
 import '../theme.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import 'backup_actions.dart';
 import 'categories.dart';
 import 'change_currency.dart';
 import 'customize_home.dart';
 import 'privacy.dart';
+import 'profile.dart';
 import 'welcome.dart' show pickCurrency;
 
 class Settings extends StatelessWidget {
@@ -34,6 +36,16 @@ class Settings extends StatelessWidget {
           32 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
+          group([
+            ListTile(
+              leading: Avatar(store, size: 48),
+              title: Text(
+                store.ownerName.isEmpty ? 'Your profile' : store.ownerName,
+              ),
+              subtitle: const Text('Picture and name'),
+              onTap: () => open<void>(context, const Profile()),
+            ),
+          ]),
           const SectionTitle('Privacy'),
           group([
             SwitchListTile(
@@ -81,6 +93,11 @@ class Settings extends StatelessWidget {
               leading: const Icon(Icons.dashboard_customize_outlined),
               title: const Text('Your home screen'),
               onTap: () => open<void>(context, const CustomizeHome()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.view_week_outlined),
+              title: const Text('Your menu bar'),
+              onTap: () => open<void>(context, const CustomizeTabs()),
             ),
             ListTile(
               leading: const Icon(Icons.event_outlined),

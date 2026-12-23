@@ -162,6 +162,10 @@ class _StatisticsState extends State<Statistics> {
                         store.category(r.key)?.name ?? 'Other',
                         r.amount,
                         icon: categoryIcon(store.category(r.key)),
+                        iconColor: categoryColor(
+                          context,
+                          store.category(r.key),
+                        ),
                         note: _count(r.count),
                         onTap: () => open<void>(
                           context,

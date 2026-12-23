@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'account_form.dart';
@@ -11,6 +12,27 @@ import 'report_form.dart';
 import 'reports.dart';
 import 'transaction_form.dart';
 
+enum HomeTab {
+  overview('Overview', Icons.home_outlined),
+  activity('Activity', Icons.receipt_long_outlined),
+  accounts('Accounts', Icons.account_balance_wallet_outlined),
+  plan('Plan', Icons.event_note_outlined),
+  reports('Reports', Icons.insert_chart_outlined);
+
+  const HomeTab(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  /// Overview leads to the settings, so it is always among them.
+  static List<HomeTab> shown(MoneyStore store) => switch (store.tabs) {
+    null => values,
+    final names => {
+      for (final n in names) ?values.asNameMap()[n],
+      overview,
+    }.toList(),
+  };
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
 
@@ -19,47 +41,60 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int _tab = 0;
+  /// Null until one is chosen: the app opens on the first in the bar.
+  HomeTab? _chosen;
 
   /// Tabs are made when first opened, so the app starts quickly.
-  final _opened = {0};
+  final _opened = <HomeTab>{};
 
-  void _show(int tab) => setState(() {
-    _tab = tab;
-    _opened.add(tab);
-  });
+  void _show(HomeTab tab) => setState(() => _chosen = tab);
+
+  void _seeActivity(List<HomeTab> tabs) => tabs.contains(HomeTab.activity)
+      ? _show(HomeTab.activity)
+      : open<void>(context, Scaffold(appBar: AppBar(), body: const Activity()));
 
   @override
   Widget build(BuildContext context) {
-    final hasAccounts = Money.of(context).activeAccounts.isNotEmpty;
-    final (label, screen) = switch (_tab) {
-      4 => ('New report', const ReportForm()),
-      _ when hasAccounts && _tab != 2 => ('Add', const TransactionForm()),
+    final store = Money.of(context);
+    final tabs = HomeTab.shown(store);
+    final tab = tabs.contains(_chosen) ? _chosen! : tabs.first;
+    _opened.add(tab);
+    final hasAccounts = store.activeAccounts.isNotEmpty;
+    final (label, screen) = switch (tab) {
+      HomeTab.reports => ('New report', const ReportForm()),
+      _ when hasAccounts && tab != HomeTab.accounts => (
+        'Add',
+        const TransactionForm(),
+      ),
       _ => ('Add account', const AccountForm()),
     };
     return PopScope(
-      canPop: _tab == 0,
+      canPop: tab == tabs.first,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) _show(0);
+        if (!popped) _show(tabs.first);
       },
       child: Scaffold(
         body: IndexedStack(
-          index: _tab,
+          index: tab.index,
           children: [
-            for (final (i, screen) in [
-              Overview(onSeeActivity: () => _show(1)),
-              const Activity(),
-              const Accounts(),
-              const Plan(),
-              const Reports(),
-            ].indexed)
+            for (final t in HomeTab.values)
               // Each tab is painted on its own, so one can't slow another.
-              _opened.contains(i)
-                  ? RepaintBoundary(child: screen)
+              _opened.contains(t)
+                  ? RepaintBoundary(
+                      child: switch (t) {
+                        HomeTab.overview => Overview(
+                          onSeeActivity: () => _seeActivity(tabs),
+                        ),
+                        HomeTab.activity => const Activity(),
+                        HomeTab.accounts => const Accounts(),
+                        HomeTab.plan => const Plan(),
+                        HomeTab.reports => const Reports(),
+                      },
+                    )
                   : const SizedBox.shrink(),
           ],
         ),
-        floatingActionButton: _tab == 3
+        floatingActionButton: tab == HomeTab.plan
             ? null
             : FloatingActionButton.extended(
                 backgroundColor: context.shades.accent.strong,
@@ -69,36 +104,21 @@ class _HomeState extends State<Home> {
                 label: Text(label),
                 onPressed: () => open<void>(context, screen),
               ),
-        // Five labels only fit side by side up to a point.
-        bottomNavigationBar: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.1,
-          child: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: _show,
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                label: 'Overview',
+        // A bar needs at least two places to go.
+        bottomNavigationBar: tabs.length < 2
+            ? null
+            // Five labels only fit side by side up to a point.
+            : MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.1,
+                child: NavigationBar(
+                  selectedIndex: tabs.indexOf(tab),
+                  onDestinationSelected: (i) => _show(tabs[i]),
+                  destinations: [
+                    for (final t in tabs)
+                      NavigationDestination(icon: Icon(t.icon), label: t.label),
+                  ],
+                ),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                label: 'Activity',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                label: 'Accounts',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.event_note_outlined),
-                label: 'Plan',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.insert_chart_outlined),
-                label: 'Reports',
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

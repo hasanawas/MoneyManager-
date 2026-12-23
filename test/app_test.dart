@@ -7,17 +7,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallet_wise/app.dart';
 import 'package:wallet_wise/core/money.dart';
+import 'package:wallet_wise/core/photo.dart';
 import 'package:wallet_wise/data/calc.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
 import 'package:wallet_wise/data/phone_lock.dart';
 import 'package:wallet_wise/ui/screens/account_detail.dart';
 import 'package:wallet_wise/ui/screens/account_form.dart';
+import 'package:wallet_wise/ui/screens/activity.dart';
+import 'package:wallet_wise/ui/screens/overview.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';
 import 'package:wallet_wise/ui/screens/change_currency.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
 import 'package:wallet_wise/ui/screens/privacy.dart';
+import 'package:wallet_wise/ui/screens/profile.dart';
 import 'package:wallet_wise/ui/screens/report_form.dart';
 import 'package:wallet_wise/ui/screens/reports.dart';
 import 'package:wallet_wise/ui/screens/settings.dart';
@@ -369,6 +373,77 @@ void main() {
     await shoot(tester, '04-activity-usd');
   });
 
+  testWidgets('a picture and a name show on the home screen', (tester) async {
+    final store = sampleStore();
+    final photo = await tester.runAsync(
+      () async => squarePhoto(
+        await File('web/icons/Icon-512.png').readAsBytes(),
+        side: 64,
+      ),
+    );
+    store.photo = photo;
+    await start(tester, store);
+    await tester.tap(find.text('Wallet Wise'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dana');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dana'), findsOneWidget);
+    await tester.runAsync(
+      () => precacheImage(
+        MemoryImage(store.photo!),
+        tester.element(find.text('Dana')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shoot(tester, '05-profile');
+  });
+
+  testWidgets('a category can have its own color', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    Navigator.of(tester.element(find.byType(Overview)))
+        .push(MaterialPageRoute<void>(builder: (_) => const Categories()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bills'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pink'));
+    await tester.pumpAndSettle();
+    await shoot(tester, '06-color');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.category('bills')!.color, 'pink');
+    await shoot(tester, '07-colored');
+  });
+
+  testWidgets('the menu bar follows the person', (tester) async {
+    final store = sampleStore()..setSetting('tabs', 'reports,overview');
+    await start(tester, store);
+    expect(find.text('New report'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(2));
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('See all'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(Overview),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Activity), findsOneWidget);
+
+    store.setSetting('tabs', 'overview');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
   testWidgets('the home screen switches between light and dark', (
     tester,
   ) async {
@@ -488,6 +563,8 @@ void main() {
       ('categories', const Categories()),
       ('currency', ChangeCurrency(Currency.byCode('USD'))),
       ('home-parts', const CustomizeHome()),
+      ('menu-bar', const CustomizeTabs()),
+      ('profile', const Profile()),
       ('privacy', const PrivacyPolicy()),
     ]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => screen));

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'home.dart';
 
 enum HomeSection {
   month('This month', 'Money in and money out'),
@@ -23,32 +24,77 @@ enum HomeSection {
       };
 }
 
-class CustomizeHome extends StatefulWidget {
+class CustomizeHome extends StatelessWidget {
   const CustomizeHome({super.key});
 
   @override
-  State<CustomizeHome> createState() => _CustomizeHomeState();
+  Widget build(BuildContext context) => _Arrange(
+    title: 'Your home screen',
+    about: 'Switch parts on or off, and drag them into the order you like.',
+    all: HomeSection.values,
+    shown: HomeSection.shown(Money.read(context)),
+    label: (s) => (s.label, s.about, null),
+    onChanged: (names) =>
+        Money.read(context).setSetting('home', names.join(',')),
+  );
 }
 
-class _CustomizeHomeState extends State<CustomizeHome> {
-  late final Set<HomeSection> _on;
-  late final List<HomeSection> _order;
+class CustomizeTabs extends StatelessWidget {
+  const CustomizeTabs({super.key});
 
   @override
-  void initState() {
-    super.initState();
-    final shown = HomeSection.shown(Money.read(context));
-    _on = {...shown};
-    _order = {...shown, ...HomeSection.values}.toList();
-  }
+  Widget build(BuildContext context) => _Arrange(
+    title: 'Your menu bar',
+    about:
+        'Switch pages on or off, and drag them into order. The app opens on the '
+        'first one.',
+    all: HomeTab.values,
+    shown: HomeTab.shown(Money.read(context)),
+    always: HomeTab.overview,
+    label: (t) => (
+      t.label,
+      t == HomeTab.overview ? 'Always on, because Settings is there' : null,
+      t.icon,
+    ),
+    onChanged: (names) =>
+        Money.read(context).setSetting('tabs', names.join(',')),
+  );
+}
 
-  void _save() => Money.read(
-    context,
-  ).setSetting('home', _order.where(_on.contains).map((s) => s.name).join(','));
+/// A list to switch on and off and drag into order.
+class _Arrange<T extends Enum> extends StatefulWidget {
+  const _Arrange({
+    required this.title,
+    required this.about,
+    required this.all,
+    required this.shown,
+    required this.label,
+    required this.onChanged,
+    this.always,
+  });
+
+  final String title, about;
+  final List<T> all, shown;
+
+  /// Can't be switched off.
+  final T? always;
+  final (String, String?, IconData?) Function(T) label;
+  final ValueChanged<List<String>> onChanged;
+
+  @override
+  State<_Arrange<T>> createState() => _ArrangeState<T>();
+}
+
+class _ArrangeState<T extends Enum> extends State<_Arrange<T>> {
+  late final Set<T> _on = {...widget.shown};
+  late final List<T> _order = {...widget.shown, ...widget.all}.toList();
+
+  void _save() =>
+      widget.onChanged([for (final s in _order.where(_on.contains)) s.name]);
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Your home screen')),
+    appBar: AppBar(title: Text(widget.title)),
     body: ReorderableListView(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -60,7 +106,7 @@ class _CustomizeHomeState extends State<CustomizeHome> {
       header: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(
-          'Switch parts on or off, and drag them into the order you like.',
+          widget.about,
           style: TextStyle(color: context.shades.quiet),
         ),
       ),
@@ -73,30 +119,42 @@ class _CustomizeHomeState extends State<CustomizeHome> {
           Padding(
             key: ValueKey(s),
             padding: const EdgeInsets.only(bottom: 8),
-            child: Panel(
-              padding: EdgeInsets.zero,
-              child: SwitchListTile(
-                secondary: ReorderableDragStartListener(
-                  index: i,
-                  child: const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Icon(
-                      Icons.drag_handle,
-                      semanticLabel: 'Drag to move',
-                    ),
-                  ),
-                ),
-                title: Text(s.label),
-                subtitle: Text(s.about),
-                value: _on.contains(s),
-                onChanged: (on) {
-                  setState(() => on ? _on.add(s) : _on.remove(s));
-                  _save();
-                },
-              ),
-            ),
+            child: _tile(i, s),
           ),
       ],
     ),
   );
+
+  Widget _tile(int i, T s) {
+    final (title, about, icon) = widget.label(s);
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: SwitchListTile(
+        secondary: ReorderableDragStartListener(
+          index: i,
+          child: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Icon(Icons.drag_handle, semanticLabel: 'Drag to move'),
+          ),
+        ),
+        title: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 20),
+              const SizedBox(width: 10),
+            ],
+            Expanded(child: Text(title)),
+          ],
+        ),
+        subtitle: about == null ? null : Text(about),
+        value: _on.contains(s),
+        onChanged: s == widget.always
+            ? null
+            : (on) {
+                setState(() => on ? _on.add(s) : _on.remove(s));
+                _save();
+              },
+      ),
+    );
+  }
 }

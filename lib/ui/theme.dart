@@ -89,6 +89,26 @@ enum Accent {
   );
 }
 
+/// Colors a person can give a category.
+enum Tone {
+  green('Green', Color(0xFF047857), Color(0xFF6EE7B7)),
+  teal('Teal', Color(0xFF0F6F7C), Color(0xFF7ADBE6)),
+  blue('Blue', Color(0xFF1D5FA8), Color(0xFF93C5FD)),
+  violet('Violet', Color(0xFF6440C4), Color(0xFFC4B5FD)),
+  pink('Pink', Color(0xFFAD2F74), Color(0xFFF9A8D4)),
+  red('Red', Color(0xFFB3362E), Color(0xFFFCA5A5)),
+  orange('Orange', Color(0xFFA34A0B), Color(0xFFFDBA74)),
+  yellow('Yellow', Color(0xFF7A5C00), Color(0xFFFDE047));
+
+  const Tone(this.label, this._onLight, this._onDark);
+  final String label;
+  final Color _onLight, _onDark;
+
+  /// For icons, readable on the page and on a pale wash of itself.
+  Color ink(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? _onDark : _onLight;
+}
+
 /// Colors that differ between light and dark mode.
 class Shades extends ThemeExtension<Shades> {
   const Shades({

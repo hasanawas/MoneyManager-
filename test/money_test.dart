@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_wise/core/dates.dart';
@@ -137,6 +138,27 @@ void main() {
       });
     });
 
+    test('keeps a picture and category colors in backups', () {
+      final s = newStore()
+        ..photo = Uint8List.fromList([1, 2, 3])
+        ..setSetting('name', 'Dana')
+        ..saveCategory(
+          const Category(
+            id: 'pets',
+            name: 'Pets',
+            income: false,
+            icon: 'pet',
+            color: 'pink',
+          ),
+        );
+      final copy = newStore()..import(s.export());
+      expect(copy.photo, [1, 2, 3]);
+      expect(copy.ownerName, 'Dana');
+      expect(copy.category('pets')!.color, 'pink');
+      copy.photo = null;
+      expect(copy.photo, isNull);
+    });
+
     test('opens a file made by version 1.0', () {
       final dir = Directory.systemTemp.createTempSync();
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -150,6 +172,7 @@ void main() {
       final s = newStore(db: db);
       expect(s.transactions.single.payee, 'Keells');
       expect(s.balance(s.accounts.single), 75000);
+      expect(s.category('groceries')!.color, isNull);
       s.changeCurrency(
         Currency.byCode('USD'),
         rate: 1 / 300,

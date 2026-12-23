@@ -214,7 +214,7 @@ class CategoryPicker extends StatelessWidget {
           avatar: Icon(
             categoryIcon(c),
             size: 18,
-            color: context.shades.accentInk,
+            color: categoryColor(context, c) ?? context.shades.accentInk,
           ),
           showCheckmark: false,
           label: Text(c.name),
