@@ -9,7 +9,7 @@ Everything you enter stays on your phone. We do not collect it, see it or sell i
 
 ## What the app stores
 
-The app stores what you type in: accounts, balances, transactions, budgets, categories, reports and settings. It keeps them in an encrypted database on your phone. The key is held in the phone's secure storage.
+The app stores what you type in: accounts, balances, transactions, budgets, categories, reports and settings. If you add your name or a picture of yourself, it stores those too. It keeps them in an encrypted database on your phone. The key is held in the phone's secure storage.
 
 The app never asks for full card numbers, bank passwords or PINs, and it does not connect to your bank.
 
