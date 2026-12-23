@@ -55,11 +55,6 @@ class MoneyStore extends ChangeNotifier {
   void _load() {
     accounts = _db.all('accounts').map(Account.fromMap).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    categories = _db.all('categories').map(Category.fromMap).toList()
-      ..sort((a, b) {
-        if (a.isFallback != b.isFallback) return a.isFallback ? 1 : -1;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
     transactions = _db.all('transactions').map(Tx.fromMap).toList()
       ..sort((a, b) {
         final byDate = b.date.compareTo(a.date);
@@ -74,6 +69,20 @@ class MoneyStore extends ChangeNotifier {
       for (final m in _db.all('settings'))
         m['id'] as String: m['value'] as String,
     };
+    final order = _settings['category_order']?.split(',') ?? const [];
+    int place(Category c) {
+      final i = order.indexOf(c.id);
+      return i < 0 ? order.length : i;
+    }
+
+    // The person's own order, then by name, with "Other" always last.
+    categories = _db.all('categories').map(Category.fromMap).toList()
+      ..sort((a, b) {
+        if (a.isFallback != b.isFallback) return a.isFallback ? 1 : -1;
+        final byPlace = place(a).compareTo(place(b));
+        if (byPlace != 0) return byPlace;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
     _balances = {for (final a in accounts) a.id: a.openingBalance};
     for (final t in transactions) {
       _balances[t.accountId] =
@@ -211,6 +220,22 @@ class MoneyStore extends ChangeNotifier {
 
   void saveCategory(Category c) =>
       _change(() => _db.put('categories', c.toMap()));
+
+  /// Moves [c] to position [to] among the categories of its kind.
+  void moveCategory(Category c, int to) {
+    final ids = [
+      for (final other in categories)
+        if (other.income == c.income && other.id != c.id) other.id,
+    ]..insert(to, c.id);
+    setSetting(
+      'category_order',
+      [
+        ...ids,
+        for (final other in categories)
+          if (other.income != c.income) other.id,
+      ].join(','),
+    );
+  }
 
   /// Its transactions move to "Other".
   void deleteCategory(Category c) {

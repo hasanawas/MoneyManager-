@@ -79,6 +79,27 @@ void main() {
       expect(flowIn(s.transactions, s.month()).expense, 40000);
     });
 
+    test('categories keep the order they are put in', () {
+      final s = newStore();
+      List<String> ids({bool income = false}) => [
+        for (final c in s.categories)
+          if (c.income == income) c.id,
+      ];
+      final incomeBefore = ids(income: true);
+      s.moveCategory(s.category('travel')!, 0);
+      s.moveCategory(s.category('groceries')!, 1);
+      expect(ids().take(2), ['travel', 'groceries']);
+      expect(ids().last, Category.otherExpense);
+      expect(ids(income: true), incomeBefore);
+      s.saveCategory(
+        const Category(id: 'pets', name: 'Pets', income: false, icon: 'other'),
+      );
+      expect(ids()[ids().length - 2], 'pets');
+
+      final copy = newStore()..import(s.export());
+      expect(copy.categories.first.id, 'travel');
+    });
+
     test('updating a balance is not income or spending', () {
       final s = newStore()..saveAccount(bank);
       s.updateBalance(bank, 87000);

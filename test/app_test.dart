@@ -252,6 +252,46 @@ void main() {
     expect(find.textContaining('3,749.50'), findsWidgets);
   });
 
+  testWidgets('categories can be made and changed while adding', (
+    tester,
+  ) async {
+    final store = sampleStore();
+    final before = store.transactions.length;
+    await start(tester, store);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Amount'), '900');
+    await tester.ensureVisible(find.text('New'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Pets');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final pets = store.categories.singleWhere((c) => c.name == 'Pets');
+    await shoot(tester, '02-new-category');
+
+    await tester.ensureVisible(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    final handles = find.byIcon(Icons.drag_handle);
+    final first = store.categories.first;
+    await tester.timedDrag(
+      handles.first,
+      const Offset(0, 80),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pumpAndSettle();
+    expect(store.categories.first, isNot(first));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
+    expect(store.transactions.length, before + 1);
+    expect(store.transactions.where((t) => t.categoryId == pets.id).length, 1);
+  });
+
   testWidgets('paying a card fills in what is due', (tester) async {
     final store = sampleStore();
     await start(tester, store);

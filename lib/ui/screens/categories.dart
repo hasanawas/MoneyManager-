@@ -5,55 +5,87 @@ import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+/// Adds a category, or changes [existing]. Gives its id once saved.
+Future<String?> editCategory(
+  BuildContext context, {
+  Category? existing,
+  required bool income,
+}) => showModalBottomSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => _CategorySheet(existing: existing, income: income),
+);
+
 class Categories extends StatelessWidget {
   const Categories({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final store = Money.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Categories')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          32 + MediaQuery.paddingOf(context).bottom,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Categories')),
+    body: ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        Text(
+          'Tap one to rename it, change its icon or delete it. Drag to reorder.',
+          style: TextStyle(color: context.shades.quiet),
         ),
-        children: [
-          for (final income in [false, true]) ...[
-            SectionTitle(
-              income ? 'Income' : 'Expenses',
-              action: 'Add',
-              onAction: () => _edit(context, null, income),
-            ),
-            Panel(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  for (final c in store.categories.where(
-                    (c) => c.income == income,
-                  ))
-                    ListTile(
-                      leading: IconBubble(categoryIcon(c)),
-                      title: Text(c.name),
-                      onTap: () => _edit(context, c, income),
-                    ),
-                ],
+        for (final income in [false, true]) ...[
+          SectionTitle(
+            income ? 'Income' : 'Expenses',
+            action: 'Add',
+            onAction: () => editCategory(context, income: income),
+          ),
+          Panel(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: _list(context, income),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  Widget _list(BuildContext context, bool income) {
+    final store = Money.of(context);
+    final all = store.categories.where((c) => c.income == income).toList();
+    // "Other" stays last, so it has no handle.
+    final movable = all.where((c) => !c.isFallback).toList();
+
+    Widget tile(Category c, {Widget? handle}) => ListTile(
+      key: ValueKey(c.id),
+      leading: IconBubble(categoryIcon(c)),
+      title: Text(c.name),
+      trailing: handle,
+      onTap: () => editCategory(context, existing: c, income: income),
+    );
+
+    return ReorderableListView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      onReorderItem: (from, to) => store.moveCategory(movable[from], to),
+      footer: Column(
+        children: [for (final c in all.where((c) => c.isFallback)) tile(c)],
+      ),
+      children: [
+        for (final (i, c) in movable.indexed)
+          tile(
+            c,
+            handle: ReorderableDragStartListener(
+              index: i,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.drag_handle, semanticLabel: 'Drag to move'),
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
-
-  void _edit(BuildContext context, Category? c, bool income) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => _CategorySheet(existing: c, income: income),
-      );
 }
 
 class _CategorySheet extends StatefulWidget {
@@ -92,15 +124,11 @@ class _CategorySheetState extends State<_CategorySheet> {
       );
       return;
     }
+    final id = widget.existing?.id ?? newId();
     store.saveCategory(
-      Category(
-        id: widget.existing?.id ?? newId(),
-        name: name,
-        income: widget.income,
-        icon: _icon,
-      ),
+      Category(id: id, name: name, income: widget.income, icon: _icon),
     );
-    Navigator.pop(context);
+    Navigator.pop(context, id);
   }
 
   Future<void> _delete() async {

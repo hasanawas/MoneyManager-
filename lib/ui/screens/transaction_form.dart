@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dates.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'categories.dart';
 import '../widgets/tx_tile.dart';
 
 class TransactionForm extends StatefulWidget {
@@ -113,6 +113,8 @@ class _TransactionFormState extends State<TransactionForm> {
 
     final store = Money.read(context);
     final viaCard = _from!.isDebitCard;
+    // It may have been deleted while this form was open.
+    final category = store.category(_category)?.id;
     final now = DateTime.now().millisecondsSinceEpoch;
     store.saveTransaction(
       Tx(
@@ -123,8 +125,8 @@ class _TransactionFormState extends State<TransactionForm> {
         cardId: viaCard ? _from!.id : null,
         toAccountId: transfer ? _to!.id : null,
         categoryId: switch (_kind) {
-          TxKind.expense => _category ?? Category.otherExpense,
-          TxKind.income => _category ?? Category.otherIncome,
+          TxKind.expense => category ?? Category.otherExpense,
+          TxKind.income => category ?? Category.otherIncome,
           _ => null,
         },
         date: _date,
@@ -168,6 +170,11 @@ class _TransactionFormState extends State<TransactionForm> {
       ),
     );
     if (picked != null) setState(() => _repeat = picked.$1);
+  }
+
+  Future<void> _newCategory() async {
+    final id = await editCategory(context, income: _kind == TxKind.income);
+    if (id != null && mounted) setState(() => _category = id);
   }
 
   @override
@@ -271,13 +278,16 @@ class _TransactionFormState extends State<TransactionForm> {
                       onTap: _pickDate,
                     ),
                     if (!transfer) ...[
-                      const SizedBox(height: 20),
-                      Text('Category', style: context.text.titleMedium),
-                      const SizedBox(height: 6),
+                      SectionTitle(
+                        'Category',
+                        action: 'Edit',
+                        onAction: () => open<void>(context, const Categories()),
+                      ),
                       CategoryPicker(
                         income: _kind == TxKind.income,
                         selected: _category,
                         onSelected: (id) => setState(() => _category = id),
+                        onNew: _newCategory,
                       ),
                     ],
                     const SizedBox(height: 18),
