@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
-import '../../data/vault.dart';
+import '../../data/phone_lock.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup_actions.dart';

@@ -4,6 +4,8 @@ An Android app that shows all your money in one place: bank accounts, savings, c
 
 **[Download the latest version](https://github.com/hasanawas/MoneyManager-/raw/download/wallet-wise.apk)** on your phone and open it to install.
 
+**[Try it in your browser](https://hasanawas.github.io/MoneyManager-/)** with made-up data. The preview saves nothing.
+
 ## What it does
 
 - Any number of accounts, with your own account types and colours

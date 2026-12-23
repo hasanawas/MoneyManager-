@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
+import 'launcher.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

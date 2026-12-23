@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/vault.dart';
+import '../../data/phone_lock.dart';
 import '../theme.dart';
 import 'common.dart';
 

@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wallet_wise/app.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
-import 'package:wallet_wise/data/vault.dart';
+import 'package:wallet_wise/data/phone_lock.dart';
 import 'package:wallet_wise/ui/screens/account_detail.dart';
 import 'package:wallet_wise/ui/screens/account_form.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';

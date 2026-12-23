@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -15,6 +15,15 @@ import '../widgets/common.dart';
 
 /// Shares a temporary file, then deletes it.
 Future<bool> _shareFile(String name, List<int> bytes, String type) async {
+  if (kIsWeb) {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: type)],
+        fileNameOverrides: [name],
+      ),
+    );
+    return true;
+  }
   final dir = await (await getTemporaryDirectory()).createTemp('share');
   try {
     final file = File(p.join(dir.path, name));

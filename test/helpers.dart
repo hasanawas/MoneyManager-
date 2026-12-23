@@ -1,11 +1,12 @@
 import 'package:wallet_wise/data/database.dart';
 import 'package:wallet_wise/data/models.dart';
+import 'package:wallet_wise/data/native_database.dart';
 import 'package:wallet_wise/data/store.dart';
 
 DateTime d(int y, int m, int day) => DateTime(y, m, day);
 
 MoneyStore newStore({DateTime? today, MoneyDatabase? db}) => MoneyStore(
-  db ?? MoneyDatabase.inMemory(),
+  db ?? openMoneyInMemory(),
   clock: () => today ?? d(2026, 12, 23),
 );
 

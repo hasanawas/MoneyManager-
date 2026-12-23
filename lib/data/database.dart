@@ -1,11 +1,11 @@
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
 /// The encrypted file on the phone. Every table's columns match the `toMap` of
 /// its model, so rows, backups and models share one shape.
 class MoneyDatabase {
   MoneyDatabase._(this._db);
 
-  final Database _db;
+  final CommonDatabase _db;
 
   static const tables = [
     'accounts',
@@ -16,13 +16,8 @@ class MoneyDatabase {
     'settings',
   ];
 
-  factory MoneyDatabase.open(String path, {required String key}) =>
-      MoneyDatabase._setUp(sqlite3.open(path), key);
-
-  factory MoneyDatabase.inMemory() =>
-      MoneyDatabase._setUp(sqlite3.openInMemory(), null);
-
-  factory MoneyDatabase._setUp(Database db, String? key) {
+  /// Takes over [db], locking it with [key] unless it only lives in memory.
+  factory MoneyDatabase.over(CommonDatabase db, {String? key}) {
     try {
       // Only the encrypting build knows this pragma. Without this check, a
       // wrong library would quietly store everything in the clear.

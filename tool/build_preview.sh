@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Builds the browser preview into build/web, ready for GitHub Pages.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+flutter build web --release --target lib/main_preview.dart \
+  --base-href /MoneyManager-/ --no-web-resources-cdn
+find build/web -name '*.symbols' -delete
+touch build/web/.nojekyll

@@ -5,8 +5,8 @@ import 'package:wallet_wise/core/dates.dart';
 import 'package:wallet_wise/core/money.dart';
 import 'package:wallet_wise/data/backup.dart';
 import 'package:wallet_wise/data/calc.dart';
-import 'package:wallet_wise/data/database.dart';
 import 'package:wallet_wise/data/models.dart';
+import 'package:wallet_wise/data/native_database.dart';
 import 'package:wallet_wise/data/report.dart';
 import 'package:wallet_wise/data/report_pdf.dart';
 
@@ -139,7 +139,7 @@ void main() {
 
   group('repeating', () {
     test('catches up on missed months and keeps the 31st', () {
-      final db = MoneyDatabase.inMemory();
+      final db = openMoneyInMemory();
       final s = newStore(db: db, today: d(2027, 1, 31))..saveAccount(bank);
       s.saveTransaction(
         tx(TxKind.expense, 1000, 'bank', d(2027, 1, 31)),
@@ -156,7 +156,7 @@ void main() {
     });
 
     test('resuming skips the paused time', () {
-      final db = MoneyDatabase.inMemory();
+      final db = openMoneyInMemory();
       final s = newStore(db: db, today: d(2027, 1, 1))..saveAccount(bank);
       s.saveTransaction(
         tx(TxKind.expense, 1000, 'bank', d(2027, 1, 1)),
@@ -275,7 +275,7 @@ void main() {
     });
 
     test('are saved, and follow a deleted category', () {
-      final db = MoneyDatabase.inMemory();
+      final db = openMoneyInMemory();
       final s = newStore(db: db);
       expect(s.reports, hasLength(3));
       s.saveReport(
@@ -316,7 +316,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync();
       addTearDown(() => dir.deleteSync(recursive: true));
       final path = '${dir.path}/m.db';
-      final db = MoneyDatabase.open(path, key: 'a' * 64);
+      final db = openMoneyFile(path, key: 'a' * 64);
       final s = newStore(db: db)
         ..saveAccount(
           const Account(
@@ -330,8 +330,8 @@ void main() {
       final raw = String.fromCharCodes(File(path).readAsBytesSync());
       expect(raw.contains('FindMeInTheFile'), isFalse);
       expect(raw.startsWith('SQLite format'), isFalse);
-      expect(() => MoneyDatabase.open(path, key: 'b' * 64), throwsA(anything));
-      final again = MoneyDatabase.open(path, key: 'a' * 64);
+      expect(() => openMoneyFile(path, key: 'b' * 64), throwsA(anything));
+      final again = openMoneyFile(path, key: 'a' * 64);
       expect(newStore(db: again).accounts.single.name, 'FindMeInTheFile');
       again.close();
     });
