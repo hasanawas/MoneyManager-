@@ -41,10 +41,11 @@ class Vault {
   /// Keeps the unreadable file beside the new one rather than deleting it.
   static Future<void> setAside() async {
     final file = await _file();
-    if (await file.exists()) {
-      await file.rename(
-        '${file.path}.unreadable-${DateTime.now().millisecondsSinceEpoch}',
-      );
+    final mark = '.unreadable-${DateTime.now().millisecondsSinceEpoch}';
+    // The newest changes may still be in the files SQLite keeps beside it.
+    for (final part in ['', '-wal', '-shm']) {
+      final f = File('${file.path}$part');
+      if (await f.exists()) await f.rename('${file.path}$mark$part');
     }
     await _storage.delete(key: _keyName);
   }

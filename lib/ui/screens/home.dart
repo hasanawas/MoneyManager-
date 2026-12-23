@@ -21,6 +21,14 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   int _tab = 0;
 
+  /// Tabs are made when first opened, so the app starts quickly.
+  final _opened = {0};
+
+  void _show(int tab) => setState(() {
+    _tab = tab;
+    _opened.add(tab);
+  });
+
   @override
   Widget build(BuildContext context) {
     final hasAccounts = Money.of(context).activeAccounts.isNotEmpty;
@@ -32,17 +40,23 @@ class _HomeState extends State<Home> {
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) setState(() => _tab = 0);
+        if (!popped) _show(0);
       },
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
           children: [
-            Overview(onSeeActivity: () => setState(() => _tab = 1)),
-            const Activity(),
-            const Accounts(),
-            const Plan(),
-            const Reports(),
+            for (final (i, screen) in [
+              Overview(onSeeActivity: () => _show(1)),
+              const Activity(),
+              const Accounts(),
+              const Plan(),
+              const Reports(),
+            ].indexed)
+              // Each tab is painted on its own, so one can't slow another.
+              _opened.contains(i)
+                  ? RepaintBoundary(child: screen)
+                  : const SizedBox.shrink(),
           ],
         ),
         floatingActionButton: _tab == 3
@@ -60,7 +74,7 @@ class _HomeState extends State<Home> {
           maxScaleFactor: 1.1,
           child: NavigationBar(
             selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
+            onDestinationSelected: _show,
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.home_outlined),

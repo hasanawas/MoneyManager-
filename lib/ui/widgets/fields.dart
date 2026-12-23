@@ -7,7 +7,7 @@ import '../theme.dart';
 import 'common.dart';
 
 /// Lets only amounts be typed, with a minus sign where one makes sense.
-class AmountField extends StatelessWidget {
+class AmountField extends StatefulWidget {
   const AmountField({
     super.key,
     required this.controller,
@@ -35,34 +35,73 @@ class AmountField extends StatelessWidget {
   }
 
   @override
+  State<AmountField> createState() => _AmountFieldState();
+}
+
+class _AmountFieldState extends State<AmountField> {
+  final _focus = FocusNode();
+  Animation<double>? _arriving;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.autofocus || _arriving != null) return;
+    // The keyboard waits until the screen is in place. Both moving at once
+    // stutters.
+    _arriving = ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+    if (_arriving!.isCompleted) {
+      _focus.requestFocus();
+    } else {
+      _arriving!.addStatusListener(_arrived);
+    }
+  }
+
+  void _arrived(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    _arriving!.removeStatusListener(_arrived);
+    _focus.requestFocus();
+  }
+
+  @override
+  void dispose() {
+    _arriving?.removeStatusListener(_arrived);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final currency = Money.of(context).currency;
     return TextFormField(
-      controller: controller,
-      autofocus: autofocus,
+      controller: widget.controller,
+      focusNode: _focus,
       keyboardType: TextInputType.numberWithOptions(
         decimal: true,
-        signed: signed,
+        signed: widget.signed,
       ),
       inputFormatters: [
         FilteringTextInputFormatter.allow(
-          RegExp(signed ? r'[0-9.,\-−]' : r'[0-9.,]'),
+          RegExp(widget.signed ? r'[0-9.,\-−]' : r'[0-9.,]'),
         ),
       ],
-      style: large
+      style: widget.large
           ? context.text.headlineSmall?.copyWith(fontFeatures: tabular)
           : const TextStyle(fontFeatures: tabular),
       decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
+        labelText: widget.label,
+        helperText: widget.helper,
         helperMaxLines: 3,
         prefixText: '${currency.symbol} ',
       ),
       validator: (text) {
-        if (text!.trim().isEmpty) return required ? 'Enter an amount' : null;
-        final value = read(currency, text);
+        if (text!.trim().isEmpty) {
+          return widget.required ? 'Enter an amount' : null;
+        }
+        final value = AmountField.read(currency, text);
         if (value == null) return 'Enter an amount such as 1250.50';
-        if (required && !signed && value == 0) return 'Enter more than zero';
+        if (widget.required && !widget.signed && value == 0) {
+          return 'Enter more than zero';
+        }
         return null;
       },
     );

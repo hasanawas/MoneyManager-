@@ -32,6 +32,10 @@ class MoneyDatabase {
       final version =
           db.select('PRAGMA user_version').first.values.first as int;
       db.execute('PRAGMA foreign_keys = ON');
+      // Saving then waits for the phone's storage far less often. A crash
+      // can't damage the file or lose anything saved.
+      db.execute('PRAGMA journal_mode = WAL');
+      db.execute('PRAGMA synchronous = NORMAL');
       if (version == 0) {
         db.execute('BEGIN');
         db.execute(_schema);

@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -188,7 +190,14 @@ const lightStatusBar = SystemUiOverlayStyle(
   statusBarBrightness: Brightness.dark,
 );
 
-ThemeData moneyTheme(Brightness brightness, [Accent accent = Accent.emerald]) {
+final _themes = <(Brightness, Accent), ThemeData>{};
+
+/// Kept once made. A new one is slow to make, and handing the app a new one
+/// after each change would redraw every screen for the length of a fade.
+ThemeData moneyTheme(Brightness brightness, [Accent accent = Accent.emerald]) =>
+    _themes[(brightness, accent)] ??= _makeTheme(brightness, accent);
+
+ThemeData _makeTheme(Brightness brightness, Accent accent) {
   final dark = brightness == Brightness.dark;
   final mode = dark ? Shades.dark : Shades.light;
   final s = mode.copyWith(
@@ -226,6 +235,11 @@ ThemeData moneyTheme(Brightness brightness, [Accent accent = Accent.emerald]) {
   const shape = StadiumBorder();
   return base.copyWith(
     extensions: [s],
+    // A plain slide. Android's default fades whole screens over each other,
+    // which slower phones can't draw smoothly.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
+    ),
     scaffoldBackgroundColor: s.page,
     textTheme: t.copyWith(
       displaySmall: t.displaySmall?.copyWith(
