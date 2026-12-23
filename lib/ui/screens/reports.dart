@@ -11,6 +11,7 @@ import '../widgets/tx_tile.dart';
 import 'backup_actions.dart';
 import 'insights.dart';
 import 'report_form.dart';
+import 'statistics.dart';
 
 /// The person's own reports.
 class Reports extends StatelessWidget {
@@ -30,28 +31,19 @@ class Reports extends StatelessWidget {
             style: context.text.headlineSmall?.copyWith(fontSize: 28),
           ),
           const SizedBox(height: 16),
-          Panel(
-            onTap: () => open<void>(context, const Insights()),
-            child: Row(
-              children: [
-                const IconBubble(Icons.bar_chart),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Month by month', style: context.text.titleMedium),
-                      Text(
-                        '${moneyText(context, flow.income)} in, '
-                        '${moneyText(context, flow.expense)} out this month',
-                        style: TextStyle(color: context.shades.quiet),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right),
-              ],
-            ),
+          _Link(
+            Icons.pie_chart_outline,
+            'Statistics',
+            'How much you spend on each category',
+            () => open<void>(context, const Statistics()),
+          ),
+          const SizedBox(height: 12),
+          _Link(
+            Icons.bar_chart,
+            'Month by month',
+            '${moneyText(context, flow.income)} in, '
+                '${moneyText(context, flow.expense)} out this month',
+            () => open<void>(context, const Insights()),
           ),
           const SectionTitle('Your reports'),
           if (store.reports.isEmpty)
@@ -90,6 +82,35 @@ class Reports extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Link extends StatelessWidget {
+  const _Link(this.icon, this.title, this.about, this.onTap);
+
+  final IconData icon;
+  final String title, about;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    onTap: onTap,
+    child: Row(
+      children: [
+        IconBubble(icon),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: context.text.titleMedium),
+              Text(about, style: TextStyle(color: context.shades.quiet)),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right),
+      ],
+    ),
+  );
 }
 
 Report reportOf(MoneyStore store, ReportSpec spec) => runReport(

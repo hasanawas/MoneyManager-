@@ -4,23 +4,33 @@ import '../theme.dart';
 import 'common.dart';
 
 class BarRow {
-  const BarRow(this.label, this.amount, {this.icon, this.note});
+  const BarRow(this.label, this.amount, {this.icon, this.note, this.onTap});
 
   final String label;
   final int amount;
   final IconData? icon;
   final String? note;
+  final VoidCallback? onTap;
 }
 
 /// Amounts with a bar each, measured against the largest.
 class RankedBars extends StatelessWidget {
-  const RankedBars(this.rows, {super.key, this.total, this.color});
+  const RankedBars(
+    this.rows, {
+    super.key,
+    this.total,
+    this.color,
+    this.shares = true,
+  });
 
   final List<BarRow> rows;
 
   /// What the shares are of, when [rows] leaves some out.
   final int? total;
   final Color? color;
+
+  /// Whether to show each row's part of the whole.
+  final bool shares;
 
   @override
   Widget build(BuildContext context) {
@@ -30,46 +40,56 @@ class RankedBars extends StatelessWidget {
     return Column(
       children: [
         for (final r in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (r.icon != null) ...[
-                      Icon(r.icon, size: 20, color: context.shades.quiet),
-                      const SizedBox(width: 8),
+          InkWell(
+            onTap: r.onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (r.icon != null) ...[
+                        Icon(r.icon, size: 20, color: context.shades.quiet),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          r.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (shares && whole > 0)
+                        Text(
+                          '${(r.amount * 100 / whole).round()}%  ',
+                          style: quiet,
+                        ),
+                      Amount(
+                        r.amount,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (r.onTap != null)
+                        Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: context.shades.quiet,
+                        ),
                     ],
-                    Expanded(
-                      child: Text(
-                        r.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (whole > 0)
-                      Text(
-                        '${(r.amount * 100 / whole).round()}%  ',
-                        style: quiet,
-                      ),
-                    Amount(
-                      r.amount,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Meter(
+                    r.amount / largest,
+                    color: color ?? context.shades.moneyOut,
+                    track: Colors.transparent,
+                  ),
+                  if (r.note != null) ...[
+                    const SizedBox(height: 4),
+                    Text(r.note!, style: context.text.bodySmall?.merge(quiet)),
                   ],
-                ),
-                const SizedBox(height: 6),
-                Meter(
-                  r.amount / largest,
-                  color: color ?? context.shades.moneyOut,
-                  track: Colors.transparent,
-                ),
-                if (r.note != null) ...[
-                  const SizedBox(height: 4),
-                  Text(r.note!, style: context.text.bodySmall?.merge(quiet)),
                 ],
-              ],
+              ),
             ),
           ),
       ],

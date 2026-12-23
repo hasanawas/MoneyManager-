@@ -17,6 +17,7 @@ import 'insights.dart';
 import 'plan.dart' show BudgetPanel;
 import 'reports.dart';
 import 'settings.dart';
+import 'statistics.dart';
 
 class Overview extends StatelessWidget {
   const Overview({super.key, required this.onSeeActivity});
@@ -117,9 +118,13 @@ class Overview extends StatelessWidget {
         final spending = spendingByCategory(store.transactions, store.month());
         return [
           if (spending.isNotEmpty) ...[
-            SectionTitle(section.label),
+            SectionTitle(
+              section.label,
+              action: 'Statistics',
+              onAction: () => open<void>(context, const Statistics()),
+            ),
             Panel(
-              onTap: () => open<void>(context, const Insights()),
+              onTap: () => open<void>(context, const Statistics()),
               child: CategoryBars(spending, limit: 4),
             ),
           ],
@@ -289,6 +294,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final have = store.totalHave, owe = store.totalOwe;
     const soft = Color(0xFFC3CFE0);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
         gradient: context.shades.accent.horizon,
@@ -325,6 +331,15 @@ class _Header extends StatelessWidget {
                 ),
                 onPressed: () =>
                     store.setSetting('hide', store.hideAmounts ? '0' : '1'),
+              ),
+              IconButton(
+                color: Colors.white,
+                tooltip: dark ? 'Light mode' : 'Dark mode',
+                icon: Icon(
+                  dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                ),
+                onPressed: () =>
+                    store.setSetting('theme', dark ? 'light' : 'dark'),
               ),
               IconButton(
                 color: Colors.white,

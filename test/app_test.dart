@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallet_wise/app.dart';
+import 'package:wallet_wise/data/calc.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
 import 'package:wallet_wise/data/phone_lock.dart';
@@ -18,6 +19,7 @@ import 'package:wallet_wise/ui/screens/privacy.dart';
 import 'package:wallet_wise/ui/screens/report_form.dart';
 import 'package:wallet_wise/ui/screens/reports.dart';
 import 'package:wallet_wise/ui/screens/settings.dart';
+import 'package:wallet_wise/ui/screens/statistics.dart';
 import 'package:wallet_wise/ui/screens/transaction_form.dart';
 import 'package:wallet_wise/ui/theme.dart';
 import 'package:wallet_wise/ui/widgets/common.dart';
@@ -292,6 +294,50 @@ void main() {
     expect(store.transactions.where((t) => t.categoryId == pets.id).length, 1);
   });
 
+  testWidgets('statistics show each category and its transactions', (
+    tester,
+  ) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Statistics'));
+    await tester.pumpAndSettle();
+    final spent = spendingByCategory(store.transactions, store.month());
+    final page = find.byType(Statistics);
+    for (final e in spent.entries) {
+      expect(
+        find.descendant(
+          of: page,
+          matching: find.text(store.category(e.key)!.name),
+        ),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.byTooltip('Earlier'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    await tester.tap(find.text('All time'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Groceries').last);
+    await tester.tap(find.text('Groceries').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Last six months'), findsOneWidget);
+  });
+
+  testWidgets('the home screen switches between light and dark', (
+    tester,
+  ) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tester.tap(find.byTooltip('Dark mode'));
+    await tester.pumpAndSettle();
+    expect(store.themeName, 'dark');
+    await tester.tap(find.byTooltip('Light mode'));
+    await tester.pumpAndSettle();
+    expect(store.themeName, 'light');
+  });
+
   testWidgets('paying a card fills in what is due', (tester) async {
     final store = sampleStore();
     await start(tester, store);
@@ -381,6 +427,16 @@ void main() {
       ('card', const AccountDetail('card')),
       ('bank', const AccountDetail('bank')),
       ('insights', const Insights()),
+      ('statistics', const Statistics()),
+      (
+        'category-statistics',
+        CategoryStatistics(
+          'groceries',
+          income: false,
+          period: store.month(),
+          title: 'December 2026',
+        ),
+      ),
       ('report', const ReportView('spending')),
       ('report-form', const ReportForm()),
       ('account-form', AccountForm(existing: store.account('card'))),
