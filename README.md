@@ -2,7 +2,7 @@
 
 An Android app that shows all your money in one place: bank accounts, savings, cash, digital wallets, credit cards and debit cards. No ads, no sign-up, and no internet access.
 
-**[Download the latest version](https://github.com/hasanawas/MoneyManager-/releases/latest/download/wallet-wise.apk)** on your phone and open it to install.
+**[Download the latest version](https://github.com/hasanawas/MoneyManager-/raw/download/wallet-wise.apk)** on your phone and open it to install.
 
 ## What it does
 
