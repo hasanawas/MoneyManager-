@@ -165,6 +165,7 @@ jobs:
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
+      - run: command -v pandoc || (sudo apt-get update && sudo apt-get install -y pandoc)
       - run: tool/build_preview.sh
       - uses: actions/upload-pages-artifact@v3
         with:
