@@ -14,6 +14,7 @@ import 'package:wallet_wise/ui/screens/account_form.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
+import 'package:wallet_wise/ui/screens/privacy.dart';
 import 'package:wallet_wise/ui/screens/report_form.dart';
 import 'package:wallet_wise/ui/screens/reports.dart';
 import 'package:wallet_wise/ui/screens/settings.dart';
@@ -346,6 +347,7 @@ void main() {
       ('settings', const Settings()),
       ('categories', const Categories()),
       ('home-parts', const CustomizeHome()),
+      ('privacy', const PrivacyPolicy()),
     ]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => screen));
       await tester.pumpAndSettle();

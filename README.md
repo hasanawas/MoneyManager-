@@ -17,7 +17,7 @@ An Android app that shows all your money in one place: bank accounts, savings, c
 
 ## Privacy
 
-The database is encrypted with a key held in the phone's secure storage. The app has no internet permission. Data leaves the phone only when you share a backup, report or export yourself.
+The database is encrypted with a key held in the phone's secure storage. The app has no internet permission. Data leaves the phone only when you share a backup, report or export yourself. Read the full [privacy policy](PRIVACY.md).
 
 ## Building it
 

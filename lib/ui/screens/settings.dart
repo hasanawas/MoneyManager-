@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 import 'backup_actions.dart';
 import 'categories.dart';
 import 'customize_home.dart';
+import 'privacy.dart';
 import 'welcome.dart' show pickCurrency;
 
 class Settings extends StatelessWidget {
@@ -129,6 +130,11 @@ class Settings extends StatelessWidget {
                 selected: {store.themeName},
                 onSelectionChanged: (s) => store.setSetting('theme', s.first),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Privacy policy'),
+              onTap: () => open<void>(context, const PrivacyPolicy()),
             ),
             ListTile(
               leading: const Icon(Icons.info_outline),
