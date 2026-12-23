@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../core/money.dart';
 import '../../data/models.dart';
 import '../screens/transaction_form.dart';
 import '../theme.dart';
@@ -48,6 +49,12 @@ class TxTile extends StatelessWidget {
       _ => incoming ? tx.amount : -tx.amount,
     };
 
+    final plus = incoming || tx.kind == TxKind.adjustment;
+    final style = context.text.titleSmall?.copyWith(
+      color: incoming ? context.shades.positive : context.shades.ink,
+      fontWeight: FontWeight.w600,
+    );
+
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       leading: IconBubble(switch (tx.kind) {
@@ -62,14 +69,29 @@ class TxTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: context.shades.quiet),
       ),
-      trailing: Amount(
-        shown,
-        plus: incoming || tx.kind == TxKind.adjustment,
-        style: context.text.titleSmall?.copyWith(
-          color: incoming ? context.shades.positive : context.shades.ink,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      trailing: tx.originalAmount == null
+          ? Amount(shown, plus: plus, style: style)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Amount(
+                  shown < 0
+                      ? -tx.originalAmount!.abs()
+                      : tx.originalAmount!.abs(),
+                  currency: Currency.byCode(tx.originalCurrency!),
+                  plus: plus,
+                  style: style,
+                ),
+                Amount(
+                  shown,
+                  plus: plus,
+                  style: context.text.bodySmall?.copyWith(
+                    color: context.shades.quiet,
+                  ),
+                ),
+              ],
+            ),
       onTap: () => tx.kind == TxKind.adjustment
           ? _showAdjustment(context)
           : open(context, TransactionForm(existing: tx)),

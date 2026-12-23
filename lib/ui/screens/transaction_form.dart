@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
+import '../../core/money.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../widgets/common.dart';
@@ -115,12 +116,17 @@ class _TransactionFormState extends State<TransactionForm> {
     final viaCard = _from!.isDebitCard;
     // It may have been deleted while this form was open.
     final category = store.category(_category)?.id;
+    final amount = store.currency.parse(_amount.text)!;
+    // Once the amount is corrected, what it was before no longer applies.
+    final before = widget.existing?.amount == amount ? widget.existing : null;
     final now = DateTime.now().millisecondsSinceEpoch;
     store.saveTransaction(
       Tx(
         id: widget.existing?.id ?? newId(),
         kind: _kind,
-        amount: store.currency.parse(_amount.text)!,
+        amount: amount,
+        originalAmount: before?.originalAmount,
+        originalCurrency: before?.originalCurrency,
         accountId: viaCard ? _from!.linkedAccountId! : _from!.id,
         cardId: viaCard ? _from!.id : null,
         toAccountId: transfer ? _to!.id : null,
@@ -225,6 +231,11 @@ class _TransactionFormState extends State<TransactionForm> {
                     AmountField(
                       controller: _amount,
                       label: 'Amount',
+                      helper: switch (existing) {
+                        Tx(:final originalAmount?, :final originalCurrency?) =>
+                          'Was ${Currency.byCode(originalCurrency).format(originalAmount)}',
+                        _ => null,
+                      },
                       large: true,
                       autofocus: existing == null && widget.amount == null,
                     ),

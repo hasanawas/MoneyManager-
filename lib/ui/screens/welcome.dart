@@ -135,30 +135,26 @@ class _WelcomeState extends State<Welcome> {
 }
 
 /// With [decimals] set, offers only currencies that split the same way.
-Future<Currency?> pickCurrency(
-  BuildContext context,
-  Currency current, {
-  int? decimals,
-}) => showModalBottomSheet<Currency>(
-  context: context,
-  isScrollControlled: true,
-  builder: (context) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: .7,
-    builder: (context, controller) => ListView(
-      controller: controller,
-      children: [
-        for (final c in Currency.all)
-          if (decimals == null || c.decimals == decimals)
-            ListTile(
-              title: Text(c.name),
-              subtitle: Text(c.code),
-              trailing: c.code == current.code
-                  ? const Icon(Icons.check)
-                  : Text(c.symbol),
-              onTap: () => Navigator.pop(context, c),
-            ),
-      ],
-    ),
-  ),
-);
+Future<Currency?> pickCurrency(BuildContext context, Currency current) =>
+    showModalBottomSheet<Currency>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .7,
+        builder: (context, controller) => ListView(
+          controller: controller,
+          children: [
+            for (final c in Currency.all)
+              ListTile(
+                title: Text(c.name),
+                subtitle: Text(c.code),
+                trailing: c.code == current.code
+                    ? const Icon(Icons.check)
+                    : Text(c.symbol),
+                onTap: () => Navigator.pop(context, c),
+              ),
+          ],
+        ),
+      ),
+    );

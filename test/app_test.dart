@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallet_wise/app.dart';
+import 'package:wallet_wise/core/money.dart';
 import 'package:wallet_wise/data/calc.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
@@ -13,6 +14,7 @@ import 'package:wallet_wise/data/phone_lock.dart';
 import 'package:wallet_wise/ui/screens/account_detail.dart';
 import 'package:wallet_wise/ui/screens/account_form.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';
+import 'package:wallet_wise/ui/screens/change_currency.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
 import 'package:wallet_wise/ui/screens/privacy.dart';
@@ -325,6 +327,48 @@ void main() {
     expect(find.text('Last six months'), findsOneWidget);
   });
 
+  testWidgets('the currency can change for new transactions only', (
+    tester,
+  ) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final net = store.netPosition;
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Currency'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Currency'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('US dollar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Only new transactions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change currency'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a rate such as 300'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '300');
+    await tester.pumpAndSettle();
+    await shoot(tester, '03-currency');
+    await tester.tap(find.text('Change currency'));
+    await tester.pumpAndSettle();
+    expect(store.currency.code, 'USD');
+    expect(store.netPosition, closeTo(net / 300, 3));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect((store.currency.code, store.netPosition), ('LKR', net));
+
+    store.changeCurrency(
+      Currency.byCode('USD'),
+      rate: 1 / 300,
+      keepOriginals: true,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    await shoot(tester, '04-activity-usd');
+  });
+
   testWidgets('the home screen switches between light and dark', (
     tester,
   ) async {
@@ -442,6 +486,7 @@ void main() {
       ('account-form', AccountForm(existing: store.account('card'))),
       ('settings', const Settings()),
       ('categories', const Categories()),
+      ('currency', ChangeCurrency(Currency.byCode('USD'))),
       ('home-parts', const CustomizeHome()),
       ('privacy', const PrivacyPolicy()),
     ]) {

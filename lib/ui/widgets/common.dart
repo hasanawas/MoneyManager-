@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/money.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
@@ -19,17 +20,28 @@ class Money extends InheritedNotifier<MoneyStore> {
 
 /// An amount, hidden when the person chose to hide amounts.
 class Amount extends StatelessWidget {
-  const Amount(this.minor, {super.key, this.style, this.plus = false});
+  const Amount(
+    this.minor, {
+    super.key,
+    this.style,
+    this.plus = false,
+    this.currency,
+  });
 
   final int minor;
   final TextStyle? style;
   final bool plus;
 
+  /// When it isn't the app's own.
+  final Currency? currency;
+
   @override
   Widget build(BuildContext context) {
     final store = Money.of(context);
     return Text(
-      store.hideAmounts ? '••••' : store.currency.format(minor, plus: plus),
+      store.hideAmounts
+          ? '••••'
+          : (currency ?? store.currency).format(minor, plus: plus),
       semanticsLabel: store.hideAmounts ? 'Amount hidden' : null,
       maxLines: 1,
       style: (style ?? const TextStyle()).copyWith(fontFeatures: tabular),

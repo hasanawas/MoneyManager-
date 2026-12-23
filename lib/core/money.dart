@@ -16,6 +16,10 @@ class Currency {
     _ => 100,
   };
 
+  /// [minor] in currency [to], at [rate] of its units for one of this one's.
+  int convert(int minor, Currency to, double rate) =>
+      (minor * rate * to.scale / scale).round();
+
   static const all = [
     Currency('LKR', 'Sri Lankan rupee', 'Rs'),
     Currency('USD', 'US dollar', r'$'),

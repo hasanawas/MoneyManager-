@@ -39,7 +39,12 @@ class MoneyDatabase {
       if (version == 0) {
         db.execute('BEGIN');
         db.execute(_schema);
-        db.execute('PRAGMA user_version = 1');
+        db.execute('PRAGMA user_version = 2');
+        db.execute('COMMIT');
+      } else if (version == 1) {
+        db.execute('BEGIN');
+        db.execute(_originals);
+        db.execute('PRAGMA user_version = 2');
         db.execute('COMMIT');
       }
       return MoneyDatabase._(db);
@@ -48,6 +53,12 @@ class MoneyDatabase {
       rethrow;
     }
   }
+
+  /// Version 2: what a transaction was before the currency changed.
+  static const _originals = '''
+ALTER TABLE transactions ADD COLUMN original_amount INTEGER;
+ALTER TABLE transactions ADD COLUMN original_currency TEXT;
+''';
 
   static const _schema = '''
 CREATE TABLE accounts (
@@ -68,7 +79,8 @@ CREATE TABLE transactions (
   card_id TEXT REFERENCES accounts(id),
   category_id TEXT REFERENCES categories(id),
   date TEXT NOT NULL, payee TEXT NOT NULL, note TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  original_amount INTEGER, original_currency TEXT
 ) STRICT;
 CREATE TABLE budgets (
   id TEXT PRIMARY KEY REFERENCES categories(id), amount INTEGER NOT NULL

@@ -347,6 +347,70 @@ class MoneyStore extends ChangeNotifier {
   void setSetting(String id, String value) =>
       _change(() => _db.put('settings', {'id': id, 'value': value}));
 
+  /// Moves everything to the currency [to], at [rate] of it for one unit of
+  /// the present one. With [keepOriginals], old transactions go on showing
+  /// what they were.
+  void changeCurrency(
+    Currency to, {
+    required double rate,
+    bool keepOriginals = false,
+  }) {
+    final from = currency;
+    int convert(int minor) => from.convert(minor, to, rate);
+    // Rounding must not turn a small payment into nothing.
+    int convertTx(Tx t) => switch (convert(t.amount)) {
+      0 => t.amount.sign,
+      final amount => amount,
+    };
+
+    final converted = [
+      for (final t in transactions)
+        t.worth(
+          convertTx(t),
+          originalAmount: keepOriginals ? t.originalAmount ?? t.amount : null,
+          originalCurrency: keepOriginals
+              ? t.originalCurrency ?? from.code
+              : null,
+        ),
+    ];
+    final moved = <String, int>{};
+    for (final t in converted) {
+      for (final id in {t.accountId, ?t.toAccountId}) {
+        moved[id] = (moved[id] ?? 0) + t.effectOn(id);
+      }
+    }
+    _change(() {
+      for (final t in converted) {
+        _db.put('transactions', t.toMap());
+      }
+      for (final a in accounts) {
+        _db.put('accounts', {
+          ...a.toMap(),
+          // The opening balance takes up the rounding of all transactions, so
+          // the balance itself is exact.
+          'opening_balance': a.holdsMoney
+              ? convert(balance(a)) - (moved[a.id] ?? 0)
+              : 0,
+          'credit_limit': switch (a.creditLimit) {
+            final limit? => convert(limit),
+            null => null,
+          },
+        });
+      }
+      for (final MapEntry(:key, :value) in budgets.entries) {
+        _db.put('budgets', {'id': key, 'amount': max(1, convert(value))});
+      }
+      for (final r in recurring) {
+        final t = r.template;
+        _db.put(
+          'recurring',
+          r.copyWith(template: t.worth(convertTx(t))).toMap(),
+        );
+      }
+      _db.put('settings', {'id': 'currency', 'value': to.code});
+    });
+  }
+
   // Backup
 
   Map<String, Object?> export() => {
@@ -423,7 +487,8 @@ class MoneyStore extends ChangeNotifier {
         '${minor < 0 ? '-' : ''}${currency.number(minor).replaceAll(',', '')}';
 
     final lines = [
-      'Date,Type,Amount (${currency.code}),Account,To account,Card,Category,Name,Note',
+      'Date,Type,Amount (${currency.code}),Account,To account,Card,Category,Name,Note,'
+          'Original amount,Original currency',
       for (final t in only ?? transactions)
         [
           isoDay(t.date),
@@ -435,6 +500,11 @@ class MoneyStore extends ChangeNotifier {
           cell(category(t.categoryId)?.name ?? ''),
           cell(t.payee),
           cell(t.note),
+          if (t.originalAmount case final was?)
+            Currency.byCode(t.originalCurrency!).editable(was.abs())
+          else
+            '',
+          t.originalCurrency ?? '',
         ].join(','),
     ];
     return '${lines.join('\r\n')}\r\n';

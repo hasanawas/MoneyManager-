@@ -61,7 +61,7 @@ class RankedBars extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (shares && whole > 0)
+                      if (shares && whole > 0 && r.note == null)
                         Text(
                           '${(r.amount * 100 / whole).round()}%  ',
                           style: quiet,
@@ -86,7 +86,12 @@ class RankedBars extends StatelessWidget {
                   ),
                   if (r.note != null) ...[
                     const SizedBox(height: 4),
-                    Text(r.note!, style: context.text.bodySmall?.merge(quiet)),
+                    Text(
+                      shares && whole > 0
+                          ? '${(r.amount * 100 / whole).round()}% · ${r.note}'
+                          : r.note!,
+                      style: context.text.bodySmall?.merge(quiet),
+                    ),
                   ],
                 ],
               ),

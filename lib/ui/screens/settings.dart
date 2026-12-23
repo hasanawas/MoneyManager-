@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup_actions.dart';
 import 'categories.dart';
+import 'change_currency.dart';
 import 'customize_home.dart';
 import 'privacy.dart';
 import 'welcome.dart' show pickCurrency;
@@ -224,27 +225,13 @@ class Settings extends StatelessWidget {
   Future<void> _setCurrency(BuildContext context) async {
     final store = Money.read(context);
     final inUse = store.accounts.isNotEmpty;
-    final picked = await pickCurrency(
-      context,
-      store.currency,
-      decimals: inUse ? store.currency.decimals : null,
-    );
+    final picked = await pickCurrency(context, store.currency);
     if (picked == null ||
         picked.code == store.currency.code ||
         !context.mounted) {
       return;
     }
-    if (inUse &&
-        !await confirm(
-          context,
-          title: 'Change to ${picked.code}?',
-          body:
-              'Only the symbol changes. Amounts stay the same numbers and are not '
-              'converted.',
-          action: 'Change',
-        )) {
-      return;
-    }
+    if (inUse) return open<void>(context, ChangeCurrency(picked));
     store.setSetting('currency', picked.code);
   }
 }

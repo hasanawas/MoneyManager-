@@ -124,6 +124,8 @@ class Tx {
     this.categoryId,
     this.payee = '',
     this.note = '',
+    this.originalAmount,
+    this.originalCurrency,
   });
 
   final String id;
@@ -141,6 +143,27 @@ class Tx {
   final String payee;
   final String note;
   final int createdAt;
+
+  /// What it was before the currency changed, when the person chose to keep
+  /// showing that. [amount] is always in today's currency.
+  final int? originalAmount;
+  final String? originalCurrency;
+
+  Tx worth(int amount, {int? originalAmount, String? originalCurrency}) => Tx(
+    id: id,
+    kind: kind,
+    amount: amount,
+    accountId: accountId,
+    toAccountId: toAccountId,
+    cardId: cardId,
+    categoryId: categoryId,
+    date: date,
+    payee: payee,
+    note: note,
+    createdAt: createdAt,
+    originalAmount: originalAmount,
+    originalCurrency: originalCurrency,
+  );
 
   /// How much this changes the balance of [account].
   int effectOn(String account) => switch (kind) {
@@ -166,6 +189,8 @@ class Tx {
     'payee': payee,
     'note': note,
     'created_at': createdAt,
+    'original_amount': originalAmount,
+    'original_currency': originalCurrency,
   };
 
   factory Tx.fromMap(Map<String, Object?> m) => Tx(
@@ -180,6 +205,8 @@ class Tx {
     payee: m['payee'] as String,
     note: m['note'] as String,
     createdAt: m['created_at'] as int,
+    originalAmount: m['original_amount'] as int?,
+    originalCurrency: m['original_currency'] as String?,
   );
 }
 
@@ -296,7 +323,9 @@ class Recurring {
   Map<String, Object?> toMap() => {
     ...template.toMap()
       ..remove('date')
-      ..remove('created_at'),
+      ..remove('created_at')
+      ..remove('original_amount')
+      ..remove('original_currency'),
     'id': id,
     'repeat': repeat.name,
     'start': isoDay(start),

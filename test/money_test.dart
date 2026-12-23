@@ -10,6 +10,9 @@ import 'package:wallet_wise/data/native_database.dart';
 import 'package:wallet_wise/data/report.dart';
 import 'package:wallet_wise/data/report_pdf.dart';
 
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
+import 'package:wallet_wise/data/store.dart';
+
 import 'helpers.dart';
 
 void main() {
@@ -77,6 +80,83 @@ void main() {
       expect(s.totalOwe, 0);
       expect(s.netPosition, 60000);
       expect(flowIn(s.transactions, s.month()).expense, 40000);
+    });
+
+    group('changing the currency', () {
+      final usd = Currency.byCode('USD'), jpy = Currency.byCode('JPY');
+      MoneyStore filled() => newStore()
+        ..saveAccount(bank)
+        ..saveAccount(card)
+        ..setBudget('groceries', 300000)
+        ..saveTransaction(
+          tx(
+            TxKind.expense,
+            100,
+            'bank',
+            d(2026, 12, 1),
+            category: 'groceries',
+          ),
+          repeat: Repeat.monthly,
+        )
+        ..saveTransaction(tx(TxKind.expense, 33333, 'card', d(2026, 12, 2)))
+        ..saveTransaction(
+          tx(TxKind.transfer, 10001, 'bank', d(2026, 12, 3), to: 'card'),
+        );
+
+      test('converts balances exactly and every amount', () {
+        final s = filled();
+        final before = {for (final a in s.accounts) a.id: s.balance(a)};
+        s.changeCurrency(usd, rate: 1 / 300);
+        expect(s.currency.code, 'USD');
+        for (final a in s.accounts) {
+          expect(s.balance(a), (before[a.id]! / 300).round());
+        }
+        expect(s.account('card')!.creditLimit, 1667);
+        expect(s.budgets['groceries'], 1000);
+        expect(s.recurring.single.template.amount, 1, reason: 'never zero');
+        expect(s.transactions.map((t) => t.amount), [33, 111, 1]);
+        expect(s.transactions.first.originalAmount, isNull);
+      });
+
+      test('can keep showing old transactions as they were', () {
+        final s = filled()
+          ..changeCurrency(usd, rate: 1 / 300, keepOriginals: true)
+          ..changeCurrency(jpy, rate: 150, keepOriginals: true);
+        final t = s.transactions.first;
+        expect((t.originalAmount, t.originalCurrency), (10001, 'LKR'));
+        expect(t.amount, 50);
+        final copy = newStore()..import(s.export());
+        expect(copy.transactions.first.originalCurrency, 'LKR');
+        expect(s.toCsv(), contains(',100.01,LKR'));
+      });
+
+      test('can change only the symbol, whatever the decimals', () {
+        final s = filled()..changeCurrency(jpy, rate: 1);
+        expect(s.account('card')!.creditLimit, 5000);
+        expect(s.transactions[1].amount, 333);
+      });
+    });
+
+    test('opens a file made by version 1.0', () {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/money.db';
+      final key = 'ab' * 32;
+      final old = sqlite3.open(path)..execute("PRAGMA key = '$key'");
+      old
+        ..execute(File('test/version_1.sql').readAsStringSync())
+        ..close();
+      final db = openMoneyFile(path, key: key);
+      final s = newStore(db: db);
+      expect(s.transactions.single.payee, 'Keells');
+      expect(s.balance(s.accounts.single), 75000);
+      s.changeCurrency(
+        Currency.byCode('USD'),
+        rate: 1 / 300,
+        keepOriginals: true,
+      );
+      expect(s.transactions.single.originalAmount, 25000);
+      db.close();
     });
 
     test('categories keep the order they are put in', () {
