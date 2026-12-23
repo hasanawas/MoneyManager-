@@ -29,7 +29,8 @@ abstract final class Brand {
       accountStyles[i % accountStyles.length];
 }
 
-/// The highlight color a person picks. Navy text reads well on every [strong].
+/// A theme a person picks, in light and dark. Navy text reads well on every
+/// [strong]; a test checks that and the other pairs.
 enum Accent {
   emerald(
     'Emerald',
@@ -65,9 +66,108 @@ enum Accent {
     Color(0xFFF27C9B),
     Color(0xFF56243F),
     Color(0xFFA8325A),
+  ),
+  ocean(
+    'Ocean',
+    Color(0xFF9BE8F0),
+    Color(0xFF22B8CF),
+    Color(0xFF0B4A5E),
+    Color(0xFF0B6B7D),
+    base: Color(0xFF06222E),
+    raised: Color(0xFF0D3140),
+    page: Color(0xFFF0F8FA),
+  ),
+  forest(
+    'Forest',
+    Color(0xFFC3E6A1),
+    Color(0xFF7CB342),
+    Color(0xFF2F5323),
+    Color(0xFF3F6B1D),
+    base: Color(0xFF14231A),
+    raised: Color(0xFF1E3226),
+    page: Color(0xFFF5F8F1),
+  ),
+  sunset(
+    'Sunset',
+    Color(0xFFFFC9AE),
+    Color(0xFFFF8A5B),
+    Color(0xFF7A2E4A),
+    Color(0xFFA83E16),
+    base: Color(0xFF2A1530),
+    raised: Color(0xFF3A2040),
+    page: Color(0xFFFFF6F1),
+  ),
+  cherry(
+    'Cherry',
+    Color(0xFFFFB8BC),
+    Color(0xFFF4727B),
+    Color(0xFF6B1A2E),
+    Color(0xFFB02A3C),
+    base: Color(0xFF250F18),
+    raised: Color(0xFF371925),
+    page: Color(0xFFFCF5F6),
+  ),
+  orchid(
+    'Orchid',
+    Color(0xFFF0BEF5),
+    Color(0xFFD77BE3),
+    Color(0xFF5A2468),
+    Color(0xFF8E2F9E),
+    base: Color(0xFF211329),
+    raised: Color(0xFF30203A),
+    page: Color(0xFFFAF5FB),
+  ),
+  coffee(
+    'Coffee',
+    Color(0xFFE8CDB0),
+    Color(0xFFC99A68),
+    Color(0xFF553A26),
+    Color(0xFF7D5226),
+    base: Color(0xFF231A14),
+    raised: Color(0xFF33271F),
+    page: Color(0xFFFAF6F0),
+  ),
+  gold(
+    'Black and gold',
+    Color(0xFFF3DFA2),
+    Color(0xFFDDB648),
+    Color(0xFF4A3B12),
+    Color(0xFF765A00),
+    base: Color(0xFF14130F),
+    raised: Color(0xFF23211A),
+    page: Color(0xFFFAF8F1),
+  ),
+  graphite(
+    'Graphite',
+    Color(0xFFD5DBE3),
+    Color(0xFFA9B4C2),
+    Color(0xFF3B4552),
+    Color(0xFF4A5563),
+    base: Color(0xFF16191D),
+    raised: Color(0xFF22262C),
+    page: Color(0xFFF5F6F7),
+  ),
+  black(
+    'Pitch black',
+    Color(0xFF6EE7B7),
+    Color(0xFF10B981),
+    Color(0xFF0A2A22),
+    Color(0xFF047857),
+    base: Color(0xFF000000),
+    raised: Color(0xFF121416),
+    page: Color(0xFFF6F6F6),
   );
 
-  const Accent(this.label, this.soft, this.strong, this.deep, this.ink);
+  const Accent(
+    this.label,
+    this.soft,
+    this.strong,
+    this.deep,
+    this.ink, {
+    this.base = Brand.midnight,
+    this.raised = Brand.navy,
+    this.page = const Color(0xFFF4F7F9),
+  });
 
   static Accent named(String name) => values.asNameMap()[name] ?? emerald;
 
@@ -77,6 +177,32 @@ enum Accent {
   /// For text and icons on light backgrounds.
   final Color ink;
 
+  /// The menu bar, headers and dark mode's background, and its panels.
+  final Color base, raised;
+
+  /// Light mode's background.
+  final Color page;
+
+  /// Every color in this theme.
+  Shades shades(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final mode = dark ? Shades.dark : Shades.light;
+    final card = dark ? raised : mode.card;
+    Color over(double white) =>
+        Color.alphaBlend(Colors.white.withValues(alpha: white), raised);
+    final own = dark && base != Brand.midnight;
+    return mode.copyWith(
+      accent: this,
+      accentInk: dark ? soft : ink,
+      tint: Color.alphaBlend(strong.withValues(alpha: dark ? .22 : .14), card),
+      page: dark ? base : page,
+      card: card,
+      line: own ? over(.14) : null,
+      fieldLine: own ? over(.48) : null,
+      quiet: own ? over(.7) : null,
+    );
+  }
+
   LinearGradient get growth => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -85,7 +211,7 @@ enum Accent {
   LinearGradient get horizon => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Brand.midnight, deep],
+    colors: [base, deep],
   );
 }
 
@@ -176,16 +302,25 @@ class Shades extends ThemeExtension<Shades> {
   );
 
   @override
-  Shades copyWith({Accent? accent, Color? accentInk, Color? tint}) => Shades(
+  Shades copyWith({
+    Accent? accent,
+    Color? accentInk,
+    Color? tint,
+    Color? page,
+    Color? card,
+    Color? line,
+    Color? fieldLine,
+    Color? quiet,
+  }) => Shades(
     accent: accent ?? this.accent,
     accentInk: accentInk ?? this.accentInk,
     tint: tint ?? this.tint,
-    page: page,
-    card: card,
-    line: line,
-    fieldLine: fieldLine,
+    page: page ?? this.page,
+    card: card ?? this.card,
+    line: line ?? this.line,
+    fieldLine: fieldLine ?? this.fieldLine,
     ink: ink,
-    quiet: quiet,
+    quiet: quiet ?? this.quiet,
     positive: positive,
     alert: alert,
     warn: warn,
@@ -219,15 +354,7 @@ ThemeData moneyTheme(Brightness brightness, [Accent accent = Accent.emerald]) =>
 
 ThemeData _makeTheme(Brightness brightness, Accent accent) {
   final dark = brightness == Brightness.dark;
-  final mode = dark ? Shades.dark : Shades.light;
-  final s = mode.copyWith(
-    accent: accent,
-    accentInk: dark ? accent.soft : accent.ink,
-    tint: Color.alphaBlend(
-      accent.strong.withValues(alpha: dark ? .22 : .14),
-      mode.card,
-    ),
-  );
+  final s = accent.shades(brightness);
   final scheme =
       ColorScheme.fromSeed(
         seedColor: accent.strong,
@@ -333,7 +460,7 @@ ThemeData _makeTheme(Brightness brightness, Accent accent) {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Brand.midnight,
+      backgroundColor: accent.base,
       indicatorColor: accent.strong,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => t.labelMedium?.copyWith(
@@ -354,7 +481,8 @@ ThemeData _makeTheme(Brightness brightness, Accent accent) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: Brand.midnight,
+      // Lifted off a dark page, which would otherwise swallow it.
+      backgroundColor: dark ? s.tint : accent.base,
       contentTextStyle: TextStyle(color: Colors.white, fontFamily: 'Figtree'),
       actionTextColor: accent.soft,
     ),

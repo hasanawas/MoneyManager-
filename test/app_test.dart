@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -26,6 +27,7 @@ import 'package:wallet_wise/ui/screens/report_form.dart';
 import 'package:wallet_wise/ui/screens/reports.dart';
 import 'package:wallet_wise/ui/screens/settings.dart';
 import 'package:wallet_wise/ui/screens/statistics.dart';
+import 'package:wallet_wise/ui/screens/themes.dart';
 import 'package:wallet_wise/ui/screens/transaction_form.dart';
 import 'package:wallet_wise/ui/theme.dart';
 import 'package:wallet_wise/ui/widgets/common.dart';
@@ -444,6 +446,70 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
+  test('text is readable in every theme', () {
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance(), y = b.computeLuminance();
+      return (max(x, y) + .05) / (min(x, y) + .05);
+    }
+
+    for (final accent in Accent.values) {
+      for (final mode in Brightness.values) {
+        final s = accent.shades(mode);
+        for (final (name, text, ground, least) in [
+          ('text on the page', s.ink, s.page, 7.0),
+          ('text on a panel', s.ink, s.card, 7.0),
+          ('text on a chosen chip', s.ink, s.tint, 7.0),
+          ('quiet text on the page', s.quiet, s.page, 4.5),
+          ('quiet text on a panel', s.quiet, s.card, 4.5),
+          ('links on the page', s.accentInk, s.page, 4.5),
+          ('links on a panel', s.accentInk, s.card, 4.5),
+          ('icons in a bubble', s.accentInk, s.tint, 4.5),
+          ('income', s.positive, s.card, 4.5),
+          ('warnings', s.warn, s.card, 4.5),
+          ('alerts', s.alert, s.card, 4.5),
+          ('field outlines', s.fieldLine, s.card, 3.0),
+          ('spending bars', s.moneyOut, s.card, 3.0),
+          ('buttons, light end', Brand.midnight, accent.soft, 4.5),
+          ('buttons, strong end', Brand.midnight, accent.strong, 4.5),
+          ('headers', Colors.white, accent.deep, 7.0),
+          ('header labels', const Color(0xFFC3CFE0), accent.deep, 4.5),
+          ('menu bar', const Color(0xFFB4C0D4), accent.base, 4.5),
+        ]) {
+          expect(
+            contrast(text, ground),
+            greaterThanOrEqualTo(least),
+            reason: '${accent.label}, ${mode.name}: $name',
+          );
+        }
+      }
+    }
+  });
+
+  testWidgets('a theme can be picked', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    for (final mode in ['light', 'dark']) {
+      store.setSetting('theme', mode);
+      for (final a in Accent.values) {
+        store.setSetting('accent', a.name);
+        await tester.pumpAndSettle();
+        await shoot(tester, 'theme-$mode-${a.name}');
+      }
+    }
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Theme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Theme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ocean'));
+    await tester.pumpAndSettle();
+    expect(store.accentName, 'ocean');
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(store.themeName, 'light');
+  });
+
   testWidgets('the home screen switches between light and dark', (
     tester,
   ) async {
@@ -565,6 +631,7 @@ void main() {
       ('home-parts', const CustomizeHome()),
       ('menu-bar', const CustomizeTabs()),
       ('profile', const Profile()),
+      ('themes', const Themes()),
       ('privacy', const PrivacyPolicy()),
     ]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => screen));
