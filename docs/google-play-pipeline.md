@@ -1,13 +1,13 @@
 # Releasing to closed testing on Google Play
 
-The [Android app workflow](../.github/workflows/android.yml) can test, build, sign and release the app to the closed testing track. It never releases to production: the account it uses has no permission to, and the script refuses it.
+The [Release to Closed testing workflow](../.github/workflows/release-closed-testing.yml) tests, builds, signs and releases the app to the closed testing track. It never releases to production: the account it uses has no permission to, and the script refuses it.
 
 ## Releasing a version
 
 1. In a pull request, raise `version` in `pubspec.yaml`, such as `1.3.0+4` to `1.3.1+5`, and write what's new in `android/play/release-notes.txt` (500 characters at most).
 2. Merge it to `main`. If all tests pass, the version goes to closed testing. Google reviews it before testers get it.
 
-Merges that leave the version alone release nothing. To release `main` without a merge, open [the workflow](https://github.com/hasanawas/MoneyManager-/actions/workflows/android.yml), press **Run workflow** and keep the branch on `main`.
+Merges that leave the version alone release nothing. To release `main` without a merge, open [the workflow](https://github.com/hasanawas/MoneyManager-/actions/workflows/release-closed-testing.yml), press **Run workflow** and keep the branch on `main`.
 
 The workflow gives every build its own version code, so the number after `+` doesn't matter to Google Play.
 
