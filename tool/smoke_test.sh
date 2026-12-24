@@ -32,7 +32,11 @@ find_text() {
   done
   echo "Never saw: $1" >&2
   screen failed
-  adb logcat -d -t 400 | grep -E "flutter|AndroidRuntime|$app" >&2 || true
+  # Says whether the app, the home screen or a system message is in front.
+  adb shell dumpsys window windows | grep -E "mCurrentFocus|mFocusedApp" >&2 || true
+  echo "On screen: $(dump | grep -oE '(text|content-desc)="[^"]+"' | tr '\n' ' ')" >&2
+  adb logcat -d | grep -E "flutter|AndroidRuntime: [^>C]|ActivityManager|ANR|$app" |
+    grep -v uiautomator | tail -150 >&2 || true
   return 1
 }
 
