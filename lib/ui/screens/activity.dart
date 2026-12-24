@@ -37,8 +37,7 @@ class _ActivityState extends State<Activity> {
       if (query.isEmpty) return true;
       return t.payee.toLowerCase().contains(query) ||
           t.note.toLowerCase().contains(query) ||
-          (store.category(t.categoryId)?.name.toLowerCase().contains(query) ??
-              false) ||
+          store.categoryName(t.categoryId).toLowerCase().contains(query) ||
           (amountQuery != null && t.amount.abs() == amountQuery);
     }
 

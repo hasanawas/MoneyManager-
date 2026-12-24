@@ -217,6 +217,7 @@ class Category {
     required this.income,
     required this.icon,
     this.color,
+    this.parentId,
   });
 
   final String id;
@@ -226,6 +227,9 @@ class Category {
 
   /// The name of a color, or null to follow the app's own.
   final String? color;
+
+  /// The category this one is a part of. Only one level deep.
+  final String? parentId;
 
   /// Where transactions go when their category is deleted.
   bool get isFallback => id == otherExpense || id == otherIncome;
@@ -238,6 +242,7 @@ class Category {
     'income': income ? 1 : 0,
     'icon': icon,
     'color': color,
+    'parent_id': parentId,
   };
 
   factory Category.fromMap(Map<String, Object?> m) => Category(
@@ -246,34 +251,12 @@ class Category {
     income: m['income'] == 1,
     icon: m['icon'] as String,
     color: m['color'] as String?,
+    parentId: m['parent_id'] as String?,
   );
 
+  /// All a new person starts with. The rest they make themselves.
   static const defaults = [
-    Category(id: 'groceries', name: 'Groceries', income: false, icon: 'cart'),
-    Category(id: 'eating-out', name: 'Eating out', income: false, icon: 'food'),
-    Category(id: 'transport', name: 'Transport', income: false, icon: 'car'),
-    Category(id: 'home', name: 'Rent & home', income: false, icon: 'home'),
-    Category(id: 'bills', name: 'Bills', income: false, icon: 'bill'),
-    Category(
-      id: 'phone',
-      name: 'Phone & internet',
-      income: false,
-      icon: 'phone',
-    ),
-    Category(id: 'health', name: 'Health', income: false, icon: 'health'),
-    Category(id: 'shopping', name: 'Shopping', income: false, icon: 'bag'),
-    Category(id: 'fun', name: 'Entertainment', income: false, icon: 'fun'),
-    Category(id: 'education', name: 'Education', income: false, icon: 'school'),
-    Category(id: 'family', name: 'Family', income: false, icon: 'family'),
-    Category(id: 'travel', name: 'Travel', income: false, icon: 'travel'),
-    Category(id: 'giving', name: 'Gifts & giving', income: false, icon: 'gift'),
-    Category(id: 'fees', name: 'Bank fees', income: false, icon: 'bank'),
     Category(id: otherExpense, name: 'Other', income: false, icon: 'other'),
-    Category(id: 'salary', name: 'Salary', income: true, icon: 'work'),
-    Category(id: 'business', name: 'Business', income: true, icon: 'store'),
-    Category(id: 'interest', name: 'Interest', income: true, icon: 'savings'),
-    Category(id: 'refund', name: 'Refunds', income: true, icon: 'refund'),
-    Category(id: 'gift-in', name: 'Gifts', income: true, icon: 'gift'),
     Category(id: otherIncome, name: 'Other', income: true, icon: 'other'),
   ];
 }

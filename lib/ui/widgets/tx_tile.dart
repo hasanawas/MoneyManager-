@@ -34,7 +34,8 @@ class TxTile extends StatelessWidget {
         : from?.name ?? '';
     final details = [
       if (showDate) friendlyDay(tx.date, store.today),
-      if (tx.payee.isNotEmpty && category != null) category.name,
+      if (tx.payee.isNotEmpty && category != null)
+        store.categoryName(category.id),
       where,
     ].join(' · ');
 

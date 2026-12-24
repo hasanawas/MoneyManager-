@@ -117,7 +117,11 @@ class Overview extends StatelessWidget {
           ],
         ];
       case HomeSection.spending:
-        final spending = spendingByCategory(store.transactions, store.month());
+        final spending = spendingByCategory(
+          store.transactions,
+          store.month(),
+          parents: store.parents,
+        );
         return [
           if (spending.isNotEmpty) ...[
             SectionTitle(
@@ -164,14 +168,13 @@ class Overview extends StatelessWidget {
           ]),
         ];
       case HomeSection.budgets:
-        final spent = spendingByCategory(store.transactions, store.month());
         final budgeted = store.categories.where(
           (c) => store.budgets.containsKey(c.id),
         );
         return [
           if (budgeted.isNotEmpty) SectionTitle(section.label),
           for (final c in budgeted) ...[
-            BudgetPanel(c, spent[c.id] ?? 0, store.budgets[c.id]!),
+            BudgetPanel(c, store.spentOn(c.id), store.budgets[c.id]!),
             const SizedBox(height: 12),
           ],
         ];

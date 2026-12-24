@@ -277,7 +277,7 @@ class ExportData {
     ExportColumn.date => day(t.date),
     ExportColumn.kind => t.kind.label,
     ExportColumn.payee => t.payee,
-    ExportColumn.category => store.category(t.categoryId)?.name ?? '',
+    ExportColumn.category => store.categoryName(t.categoryId),
     ExportColumn.account => store.account(t.accountId)?.name ?? '',
     ExportColumn.toAccount => store.account(t.toAccountId)?.name ?? '',
     ExportColumn.card => store.account(t.cardId)?.name ?? '',
@@ -311,7 +311,9 @@ ExportData buildExport(MoneyStore store, ExportSpec spec) {
       if (spec.kinds.contains(t.kind) &&
           period.contains(t.date) &&
           (spec.accounts.isEmpty || spec.accounts.any(t.touches)) &&
-          (spec.categories.isEmpty || spec.categories.contains(t.categoryId)))
+          (spec.categories.isEmpty ||
+              spec.categories.contains(t.categoryId) ||
+              spec.categories.contains(store.parents[t.categoryId])))
         t,
   ];
 
@@ -323,14 +325,15 @@ ExportData buildExport(MoneyStore store, ExportSpec spec) {
         final month = moneyMonth(t.date, startDay: store.monthStart);
         return (isoDay(month.start), monthLabel(month));
       case ReportGroup.category:
+        final id = store.parents[t.categoryId] ?? t.categoryId;
         final name =
-            store.category(t.categoryId)?.name ??
+            store.category(id)?.name ??
             (t.kind == TxKind.transfer ? 'Transfers' : 'Balance updates');
         // "Other" exists for both spending and income.
-        final key = '$name\u0000${t.categoryId ?? t.kind.name}';
+        final key = '$name\u0000${id ?? t.kind.name}';
         return (
           key.toLowerCase(),
-          t.categoryId == Category.otherIncome ? '$name income' : name,
+          id == Category.otherIncome ? '$name income' : name,
         );
       case ReportGroup.account:
         final name = store.account(t.cardId ?? t.accountId)?.name ?? '';

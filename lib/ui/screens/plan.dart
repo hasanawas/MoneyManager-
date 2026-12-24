@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
-import '../../data/calc.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
@@ -15,7 +14,6 @@ class Plan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = Money.of(context);
-    final spent = spendingByCategory(store.transactions, store.month());
     final budgeted = store.categories.where(
       (c) => store.budgets.containsKey(c.id),
     );
@@ -46,7 +44,7 @@ class Plan extends StatelessWidget {
             )
           else
             for (final c in budgeted) ...[
-              BudgetPanel(c, spent[c.id] ?? 0, store.budgets[c.id]!),
+              BudgetPanel(c, store.spentOn(c.id), store.budgets[c.id]!),
               const SizedBox(height: 12),
             ],
           const SectionTitle('Repeating'),
@@ -100,7 +98,7 @@ class Plan extends StatelessWidget {
                   categoryIcon(c),
                   color: categoryColor(context, c),
                 ),
-                title: Text(c.name),
+                title: Text(store.categoryName(c.id)),
                 onTap: () => Navigator.pop(context, c),
               ),
           ],
@@ -116,7 +114,7 @@ Future<void> _editBudget(BuildContext context, Category c) async {
   final current = store.budgets[c.id];
   final amount = await askAmount(
     context,
-    title: '${c.name} budget',
+    title: '${store.categoryName(c.id)} budget',
     label: 'Each month',
     helper: current == null ? null : 'Clear the amount to remove this budget.',
     initial: current,
@@ -153,7 +151,10 @@ class BudgetPanel extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(category.name, style: context.text.titleMedium),
+                child: Text(
+                  Money.of(context).categoryName(category.id),
+                  style: context.text.titleMedium,
+                ),
               ),
               Text(
                 '${(spent * 100 / budget).round()}%',

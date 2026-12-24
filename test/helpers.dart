@@ -2,13 +2,21 @@ import 'package:wallet_wise/data/database.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/native_database.dart';
 import 'package:wallet_wise/data/store.dart';
+import 'package:wallet_wise/preview/sample.dart';
 
 DateTime d(int y, int m, int day) => DateTime(y, m, day);
 
-MoneyStore newStore({DateTime? today, MoneyDatabase? db}) => MoneyStore(
-  db ?? openMoneyInMemory(),
-  clock: () => today ?? d(2026, 12, 23),
-);
+/// With the categories the tests use, unless [bare].
+MoneyStore newStore({DateTime? today, MoneyDatabase? db, bool bare = false}) {
+  final store = MoneyStore(
+    db ?? openMoneyInMemory(),
+    clock: () => today ?? d(2026, 12, 23),
+  );
+  if (!bare && store.categories.length == Category.defaults.length) {
+    sampleCategories.forEach(store.saveCategory);
+  }
+  return store;
+}
 
 var _n = 0;
 Tx tx(

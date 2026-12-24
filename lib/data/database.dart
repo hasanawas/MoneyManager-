@@ -61,6 +61,8 @@ ALTER TABLE transactions ADD COLUMN original_amount INTEGER;
 ALTER TABLE transactions ADD COLUMN original_currency TEXT;
 ''',
     'ALTER TABLE categories ADD COLUMN color TEXT;',
+    'ALTER TABLE categories ADD COLUMN parent_id TEXT '
+        'REFERENCES categories(id) DEFERRABLE INITIALLY DEFERRED;',
   ];
 
   static const _schema = '''
@@ -73,7 +75,8 @@ CREATE TABLE accounts (
 ) STRICT;
 CREATE TABLE categories (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, income INTEGER NOT NULL,
-  icon TEXT NOT NULL, color TEXT
+  icon TEXT NOT NULL, color TEXT,
+  parent_id TEXT REFERENCES categories(id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 CREATE TABLE transactions (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, amount INTEGER NOT NULL,

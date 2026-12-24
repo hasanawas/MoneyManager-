@@ -126,6 +126,7 @@ Report reportOf(MoneyStore store, ReportSpec spec) => runReport(
   store.transactions,
   today: store.today,
   monthStart: store.monthStart,
+  parents: store.parents,
 );
 
 class ReportView extends StatelessWidget {

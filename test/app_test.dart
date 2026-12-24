@@ -236,7 +236,7 @@ void main() {
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
   testWidgets('a new person can set up and record spending', (tester) async {
-    final store = newStore();
+    final store = newStore(bare: true);
     await start(tester, store);
     await shoot(tester, '00-welcome');
     await tester.tap(find.text('Get started'));
@@ -256,11 +256,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter an amount'), findsOneWidget);
     await tester.enterText(field('Amount'), '1250.50');
-    await tester.tap(find.text('Groceries'));
+    await tester.tap(find.text('Category (optional)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Type your own, or search'),
+      'Groceries',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make “Groceries”'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     expect(store.netPosition, 374950);
-    expect(store.transactions.single.categoryId, 'groceries');
+    final made = store.transactions.single.categoryId;
+    expect(store.category(made)?.name, 'Groceries');
     expect(find.textContaining('3,749.50'), findsWidgets);
   });
 
@@ -273,17 +282,25 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Amount'), '900');
-    await tester.ensureVisible(find.text('New'));
+    await tester.tap(find.text('Category (optional)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New'));
+    await shoot(tester, '02-pick-category');
+    await tester.tap(find.byTooltip('Add a subcategory to Eating out'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Pets');
-    await tester.tap(find.text('Save'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Name, such as Lunch'),
+      'Lunch out',
+    );
     await tester.pumpAndSettle();
-    final pets = store.categories.singleWhere((c) => c.name == 'Pets');
+    await shoot(tester, '02-new-subcategory');
+    await tester.tap(find.text('Make “Lunch out”'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eating out: Lunch out'), findsOneWidget);
+    final lunch = store.categories.singleWhere((c) => c.name == 'Lunch out');
+    expect(lunch.parentId, 'eating-out');
     await shoot(tester, '02-new-category');
 
-    await tester.ensureVisible(find.text('Edit'));
+    await tester.tap(find.text('Eating out: Lunch out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
@@ -296,12 +313,24 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(store.categories.first, isNot(first));
+    await shoot(tester, '02-categories');
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(180, 40));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     expect(store.transactions.length, before + 1);
-    expect(store.transactions.where((t) => t.categoryId == pets.id).length, 1);
+    expect(store.transactions.where((t) => t.categoryId == lunch.id).length, 1);
+    // The statistics count it in both.
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Statistics()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eating out').last);
+    await tester.pumpAndSettle();
+    await shoot(tester, '02-subcategory-statistics');
+    expect(find.text('Lunch out'), findsOneWidget);
+    expect(find.text('No subcategory'), findsOneWidget);
   });
 
   testWidgets('statistics show each category and its transactions', (

@@ -189,48 +189,6 @@ Future<Account?> pickAccount(
   );
 }
 
-class CategoryPicker extends StatelessWidget {
-  const CategoryPicker({
-    super.key,
-    required this.income,
-    required this.selected,
-    required this.onSelected,
-    required this.onNew,
-  });
-
-  final bool income;
-  final String? selected;
-  final ValueChanged<String> onSelected;
-  final VoidCallback onNew;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    children: [
-      for (final c in Money.of(
-        context,
-      ).categories.where((c) => c.income == income))
-        ChoiceChip(
-          avatar: Icon(
-            categoryIcon(c),
-            size: 18,
-            color: categoryColor(context, c) ?? context.shades.accentInk,
-          ),
-          showCheckmark: false,
-          label: Text(c.name),
-          selected: c.id == selected,
-          onSelected: (_) => onSelected(c.id),
-        ),
-      ActionChip(
-        avatar: Icon(Icons.add, size: 18, color: context.shades.accentInk),
-        label: const Text('New'),
-        tooltip: 'New category',
-        onPressed: onNew,
-      ),
-    ],
-  );
-}
-
 /// Asks for one amount in a sheet. Null when dismissed.
 Future<int?> askAmount(
   BuildContext context, {

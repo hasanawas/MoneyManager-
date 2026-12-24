@@ -24,7 +24,10 @@ String reportFilters(MoneyStore store, ReportSpec spec) => [
   if (spec.accounts.isNotEmpty)
     spec.accounts.map((id) => store.account(id)?.name).nonNulls.join(', '),
   if (spec.categories.isNotEmpty)
-    spec.categories.map((id) => store.category(id)?.name).nonNulls.join(', '),
+    spec.categories
+        .map(store.categoryName)
+        .where((s) => s.isNotEmpty)
+        .join(', '),
 ].join(' · ');
 
 Future<Uint8List> reportPdf(
@@ -45,7 +48,8 @@ Future<Uint8List> reportPdf(
   final largest = report.rows.fold(1, (m, r) => r.amount > m ? r.amount : m);
   final filters = reportFilters(store, spec);
   final about = '${report.period}${filters.isEmpty ? '' : ' · $filters'}';
-  String category(Tx t) => store.category(t.categoryId)?.name ?? 'Other';
+  String category(Tx t) =>
+      t.categoryId == null ? 'Other' : store.categoryName(t.categoryId);
   String account(Tx t) => store.account(t.cardId ?? t.accountId)?.name ?? '';
 
   await texts.prepare(

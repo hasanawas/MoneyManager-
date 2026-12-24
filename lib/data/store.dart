@@ -50,6 +50,9 @@ class MoneyStore extends ChangeNotifier {
   List<Account> accounts = [];
   List<Category> categories = [];
 
+  /// Each subcategory's id to the id of the category it's in.
+  Map<String, String> parents = {};
+
   /// Newest first.
   List<Tx> transactions = [];
   Map<String, int> budgets = {};
@@ -87,13 +90,19 @@ class MoneyStore extends ChangeNotifier {
     }
 
     // The person's own order, then by name, with "Other" always last.
-    categories = _db.all('categories').map(Category.fromMap).toList()
+    final all = _db.all('categories').map(Category.fromMap).toList()
       ..sort((a, b) {
         if (a.isFallback != b.isFallback) return a.isFallback ? 1 : -1;
         final byPlace = place(a).compareTo(place(b));
         if (byPlace != 0) return byPlace;
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
+    // Each category is followed by its parts.
+    categories = [
+      for (final c in all)
+        if (c.parentId == null) ...[c, ...all.where((s) => s.parentId == c.id)],
+    ];
+    parents = {for (final c in categories) c.id: ?c.parentId};
     _balances = {for (final a in accounts) a.id: a.openingBalance};
     for (final t in transactions) {
       _balances[t.accountId] =
@@ -115,6 +124,37 @@ class MoneyStore extends ChangeNotifier {
   Account? account(String? id) => accounts.where((a) => a.id == id).firstOrNull;
   Category? category(String? id) =>
       categories.where((c) => c.id == id).firstOrNull;
+
+  /// With the category it's in, such as `Food: Lunch`. Empty if there's none.
+  String categoryName(String? id) {
+    final c = category(id);
+    final parent = category(c?.parentId);
+    return parent == null ? c?.name ?? '' : '${parent.name}: ${c!.name}';
+  }
+
+  Iterable<Category> partsOf(String id) =>
+      categories.where((c) => c.parentId == id);
+
+  /// Spent on a category this month, its parts included.
+  int spentOn(String id) => transactions
+      .where(
+        (t) =>
+            t.kind == TxKind.expense &&
+            (t.categoryId == id || parents[t.categoryId] == id) &&
+            month().contains(t.date),
+      )
+      .fold(0, (sum, t) => sum + t.amount);
+
+  /// Made ready by an older version of the app, and never used.
+  Iterable<Category> get unusedCategories => categories.where(
+    (c) =>
+        !c.isFallback &&
+        partsOf(c.id).isEmpty &&
+        !budgets.containsKey(c.id) &&
+        !transactions.any((t) => t.categoryId == c.id) &&
+        !recurring.any((r) => r.template.categoryId == c.id),
+  );
+
   Tx? transaction(String id) =>
       transactions.where((t) => t.id == id).firstOrNull;
 
@@ -236,7 +276,10 @@ class MoneyStore extends ChangeNotifier {
   void moveCategory(Category c, int to) {
     final ids = [
       for (final other in categories)
-        if (other.income == c.income && other.id != c.id) other.id,
+        if (other.income == c.income &&
+            other.parentId == null &&
+            other.id != c.id)
+          other.id,
     ]..insert(to, c.id);
     setSetting(
       'category_order',
@@ -248,10 +291,13 @@ class MoneyStore extends ChangeNotifier {
     );
   }
 
-  /// Its transactions move to "Other".
+  /// Its transactions move to the category it's in, or else to "Other". Its
+  /// own parts are deleted too.
   void deleteCategory(Category c) {
     if (c.isFallback) throw StateError('This category is always needed');
-    final other = c.income ? Category.otherIncome : Category.otherExpense;
+    partsOf(c.id).toList().forEach(deleteCategory);
+    final other =
+        c.parentId ?? (c.income ? Category.otherIncome : Category.otherExpense);
     final updated = [
       for (final r in reports) r.replacingCategory(c.id, other).toJson(),
     ];
@@ -553,7 +599,7 @@ class MoneyStore extends ChangeNotifier {
           csvCell(account(t.accountId)?.name ?? ''),
           csvCell(account(t.toAccountId)?.name ?? ''),
           csvCell(account(t.cardId)?.name ?? ''),
-          csvCell(category(t.categoryId)?.name ?? ''),
+          csvCell(categoryName(t.categoryId)),
           csvCell(t.payee),
           csvCell(t.note),
           if (t.originalAmount case final was?)

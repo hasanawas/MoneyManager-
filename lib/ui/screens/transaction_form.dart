@@ -6,7 +6,7 @@ import '../../data/models.dart';
 import '../../data/store.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
-import 'categories.dart';
+import '../widgets/category_picker.dart';
 import '../widgets/tx_tile.dart';
 
 class TransactionForm extends StatefulWidget {
@@ -178,8 +178,8 @@ class _TransactionFormState extends State<TransactionForm> {
     if (picked != null) setState(() => _repeat = picked.$1);
   }
 
-  Future<void> _newCategory() async {
-    final id = await editCategory(context, income: _kind == TxKind.income);
+  Future<void> _pickCategory() async {
+    final id = await pickCategory(context, income: _kind == TxKind.income);
     if (id != null && mounted) setState(() => _category = id);
   }
 
@@ -289,19 +289,17 @@ class _TransactionFormState extends State<TransactionForm> {
                       onTap: _pickDate,
                     ),
                     if (!transfer) ...[
-                      SectionTitle(
-                        'Category',
-                        action: 'Edit',
-                        onAction: () => open<void>(context, const Categories()),
-                      ),
-                      CategoryPicker(
-                        income: _kind == TxKind.income,
-                        selected: _category,
-                        onSelected: (id) => setState(() => _category = id),
-                        onNew: _newCategory,
+                      gap,
+                      PickerField(
+                        label: 'Category (optional)',
+                        value: _category == null
+                            ? null
+                            : store.categoryName(_category),
+                        icon: Icons.sell_outlined,
+                        onTap: _pickCategory,
                       ),
                     ],
-                    const SizedBox(height: 18),
+                    gap,
                     if (transfer && existing == null) ...[
                       AmountField(
                         controller: _fee,

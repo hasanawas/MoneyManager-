@@ -395,7 +395,7 @@ class _ExportFormState extends State<ExportForm> {
                     categories,
                     (c) => c.id == Category.otherIncome
                         ? '${c.name} income'
-                        : c.name,
+                        : store.categoryName(c.id),
                     (c) => _categories.contains(c.id),
                     (c) => _toggle(_categories, c.id),
                   ),
