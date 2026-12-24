@@ -9,6 +9,7 @@ import 'backup_actions.dart';
 import 'categories.dart';
 import 'change_currency.dart';
 import 'customize_home.dart';
+import 'exports.dart';
 import 'privacy.dart';
 import 'profile.dart';
 import 'themes.dart';
@@ -84,8 +85,11 @@ class Settings extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.table_chart_outlined),
-              title: const Text('Export to a spreadsheet'),
-              onTap: () => exportSpreadsheet(context),
+              title: const Text('Export files'),
+              subtitle: const Text(
+                'PDF, Excel, Word or CSV, laid out your way',
+              ),
+              onTap: () => open<void>(context, const Exports()),
             ),
           ]),
           const SectionTitle('Make it yours'),

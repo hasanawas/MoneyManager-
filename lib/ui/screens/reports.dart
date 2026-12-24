@@ -9,6 +9,7 @@ import '../widgets/category_bars.dart';
 import '../widgets/common.dart';
 import '../widgets/tx_tile.dart';
 import 'backup_actions.dart';
+import 'exports.dart';
 import 'insights.dart';
 import 'report_form.dart';
 import 'statistics.dart';
@@ -44,6 +45,13 @@ class Reports extends StatelessWidget {
             '${moneyText(context, flow.income)} in, '
                 '${moneyText(context, flow.expense)} out this month',
             () => open<void>(context, const Insights()),
+          ),
+          const SizedBox(height: 12),
+          _Link(
+            Icons.ios_share,
+            'Export files',
+            'PDF, Excel, Word or CSV, laid out your way',
+            () => open<void>(context, const Exports()),
           ),
           const SectionTitle('Your reports'),
           if (store.reports.isEmpty)
@@ -151,7 +159,7 @@ class ReportView extends StatelessWidget {
                 PopupMenuItem(
                   value: () => shareReport(
                     context,
-                    '${_fileName(spec.name)}.pdf',
+                    '${fileName(spec.name)}.pdf',
                     () => reportPdf(store, spec, report),
                     'application/pdf',
                   ),
@@ -160,7 +168,7 @@ class ReportView extends StatelessWidget {
                 PopupMenuItem(
                   value: () => shareReport(
                     context,
-                    '${_fileName(spec.name)}.csv',
+                    '${fileName(spec.name)}.csv',
                     () async => csvBytes(store.toCsv(report.transactions)),
                     'text/csv',
                   ),
@@ -262,12 +270,5 @@ class ReportView extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  static String _fileName(String name) {
-    final clean = name
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
-        .replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
-    return clean.isEmpty ? 'Report' : clean;
   }
 }

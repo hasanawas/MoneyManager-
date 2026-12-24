@@ -7,6 +7,7 @@ import '../core/dates.dart';
 import '../core/money.dart';
 import 'calc.dart';
 import 'database.dart';
+import 'export.dart';
 import 'models.dart';
 import 'report.dart';
 
@@ -16,6 +17,16 @@ String newId() => List.generate(
   16,
   (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
 ).join();
+
+/// One piece of text in a CSV file.
+String csvCell(String s) {
+  // A leading = + - @ would run as a formula in a spreadsheet.
+  final safe = RegExp(r'^[=+\-@\t\r]').hasMatch(s) ? "'$s" : s;
+  return '"${safe.replaceAll('"', '""')}"';
+}
+
+/// The mark at the start makes Excel read accented letters correctly.
+List<int> csvBytes(String csv) => [0xEF, 0xBB, 0xBF, ...utf8.encode(csv)];
 
 /// Everything the screens show. Reads come from memory; each change is written
 /// to the database first, then reloaded, so the two can't drift apart.
@@ -244,8 +255,12 @@ class MoneyStore extends ChangeNotifier {
     final updated = [
       for (final r in reports) r.replacingCategory(c.id, other).toJson(),
     ];
+    final layouts = [
+      for (final e in exports) e.replacingCategory(c.id, other).toJson(),
+    ];
     _change(() {
       _db.put('settings', {'id': 'reports', 'value': jsonEncode(updated)});
+      _db.put('settings', {'id': 'exports', 'value': jsonEncode(layouts)});
       for (final t in transactions.where((t) => t.categoryId == c.id)) {
         _db.put('transactions', {...t.toMap(), 'category_id': other});
       }
@@ -360,6 +375,31 @@ class MoneyStore extends ChangeNotifier {
 
   void _saveReports(List<ReportSpec> all) =>
       setSetting('reports', jsonEncode([for (final r in all) r.toJson()]));
+
+  /// The person's own file layouts.
+  List<ExportSpec> get exports => switch (_settings['exports']) {
+    final s? => [
+      for (final e in jsonDecode(s) as List)
+        ExportSpec.fromJson(e as Map<String, Object?>),
+    ],
+    null => ExportSpec.starters,
+  };
+
+  void saveExport(ExportSpec e) {
+    final all = exports;
+    final at = all.indexWhere((x) => x.id == e.id);
+    _saveExports([
+      ...all.take(at < 0 ? all.length : at),
+      e,
+      if (at >= 0) ...all.skip(at + 1),
+    ]);
+  }
+
+  void deleteExport(String id) =>
+      _saveExports(exports.where((e) => e.id != id).toList());
+
+  void _saveExports(List<ExportSpec> all) =>
+      setSetting('exports', jsonEncode([for (final e in all) e.toJson()]));
 
   DateTime? get lastBackup => switch (_settings['last_backup']) {
     final s? => parseDay(s),
@@ -499,12 +539,6 @@ class MoneyStore extends ChangeNotifier {
   });
 
   String toCsv([Iterable<Tx>? only]) {
-    String cell(String s) {
-      // A leading = + - @ would run as a formula in a spreadsheet.
-      final safe = RegExp(r'^[=+\-@\t\r]').hasMatch(s) ? "'$s" : s;
-      return '"${safe.replaceAll('"', '""')}"';
-    }
-
     String amount(int minor) =>
         '${minor < 0 ? '-' : ''}${currency.number(minor).replaceAll(',', '')}';
 
@@ -516,12 +550,12 @@ class MoneyStore extends ChangeNotifier {
           isoDay(t.date),
           t.kind.label,
           amount(t.kind == TxKind.expense ? -t.amount : t.amount),
-          cell(account(t.accountId)?.name ?? ''),
-          cell(account(t.toAccountId)?.name ?? ''),
-          cell(account(t.cardId)?.name ?? ''),
-          cell(category(t.categoryId)?.name ?? ''),
-          cell(t.payee),
-          cell(t.note),
+          csvCell(account(t.accountId)?.name ?? ''),
+          csvCell(account(t.toAccountId)?.name ?? ''),
+          csvCell(account(t.cardId)?.name ?? ''),
+          csvCell(category(t.categoryId)?.name ?? ''),
+          csvCell(t.payee),
+          csvCell(t.note),
           if (t.originalAmount case final was?)
             Currency.byCode(t.originalCurrency!).editable(was.abs())
           else

@@ -14,6 +14,7 @@ An Android app that shows all your money in one place: bank accounts, savings, c
 - Debit cards that spend from their bank account, so nothing is counted twice
 - Budgets, and transactions that repeat by themselves
 - Your own reports by date, account and category, shared as PDF or spreadsheet
+- Files laid out your way: choose columns, dates, grouping, colors and a logo, and share them as PDF, Excel, Word or CSV
 - A home screen you arrange, five accent colours, light and dark mode, and months that start on your payday
 - Encrypted backup files, protected by a password you choose
 
@@ -34,6 +35,6 @@ When a merge to `main` raises the version in `pubspec.yaml`, the same workflow r
 ## Known limits
 
 - One currency at a time.
-- PDF reports can't draw Sinhala, Tamil, Arabic or emoji. Spreadsheet exports can.
+- In PDFs, text in Sinhala, Tamil, Arabic or emoji is drawn as a picture, so it can't be selected or searched.
 
 Figtree is used under the SIL Open Font License, in `assets/fonts/OFL.txt`.

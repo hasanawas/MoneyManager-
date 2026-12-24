@@ -19,7 +19,7 @@ If you turn on app lock, Android checks your fingerprint, face or screen lock. T
 
 ## When data leaves your phone
 
-Data leaves the app only when you choose to share a backup, a report or a spreadsheet. You pick where it goes, and that service's own privacy policy then applies. Backups are encrypted with a password you choose. Reports and spreadsheets are not encrypted.
+Data leaves the app only when you choose to share a backup, a report or an exported file. You pick where it goes, and that service's own privacy policy then applies. Backups are encrypted with a password you choose. Reports and exported files are not encrypted.
 
 ## Keeping and deleting data
 

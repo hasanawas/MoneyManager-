@@ -10,6 +10,7 @@ import 'package:wallet_wise/app.dart';
 import 'package:wallet_wise/core/money.dart';
 import 'package:wallet_wise/core/photo.dart';
 import 'package:wallet_wise/data/calc.dart';
+import 'package:wallet_wise/data/export.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
 import 'package:wallet_wise/data/phone_lock.dart';
@@ -20,6 +21,7 @@ import 'package:wallet_wise/ui/screens/overview.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';
 import 'package:wallet_wise/ui/screens/change_currency.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
+import 'package:wallet_wise/ui/screens/exports.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
 import 'package:wallet_wise/ui/screens/privacy.dart';
 import 'package:wallet_wise/ui/screens/profile.dart';
@@ -418,6 +420,38 @@ void main() {
     await shoot(tester, '07-colored');
   });
 
+  testWidgets('a file layout can be made and is remembered', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Exports()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save without sharing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Give your file a name'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'For my accountant');
+    await tester.tap(find.text('Excel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'export-columns');
+    await tester.tap(find.bySemanticsLabel('Show Category'));
+    await tester.tap(find.byTooltip('Rename Name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Shop');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Date, Shop, Account, Amount'), findsOneWidget);
+    await tester.tap(find.byTooltip('Save without sharing'));
+    await tester.pumpAndSettle();
+    expect(find.text('For my accountant'), findsOneWidget);
+    expect(store.exports.last.format, ExportFormat.excel);
+  });
+
   testWidgets('the menu bar follows the person', (tester) async {
     final store = sampleStore()..setSetting('tabs', 'reports,overview');
     await start(tester, store);
@@ -624,6 +658,8 @@ void main() {
       ),
       ('report', const ReportView('spending')),
       ('report-form', const ReportForm()),
+      ('exports', const Exports()),
+      ('export-form', ExportForm(existing: store.exports.first)),
       ('account-form', AccountForm(existing: store.account('card'))),
       ('settings', const Settings()),
       ('categories', const Categories()),
