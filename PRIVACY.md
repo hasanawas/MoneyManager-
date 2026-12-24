@@ -1,7 +1,7 @@
 # Privacy policy
 
 Wallet Wise Money Manager
-Last updated 23 December 2026
+Last updated 24 December 2026
 
 ## In short
 
