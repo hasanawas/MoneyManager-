@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # The "Run workflow" button, which releases main to closed testing.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,103 +12,24 @@ env:
   FLUTTER_VERSION: 3.50.4
 
 jobs:
-  test:
+  # Expressions can't add, so this works out the build number.
+  number:
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.number.outputs.build }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Flutter
-        run: |
-          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: flutter pub get --enforce-lockfile
-      - run: flutter analyze
-      - run: flutter test
-      - run: python3 tool/play_release_test.py
+      - id: number
+        run: echo "build=$((GITHUB_RUN_NUMBER + 10))" >> "$GITHUB_OUTPUT"
 
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Flutter
-        run: |
-          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-      - run: flutter pub get --enforce-lockfile
-      - name: Build
-        run: |
-          number=$((GITHUB_RUN_NUMBER + 10))
-          flutter build apk --release --target-platform android-arm,android-arm64,android-x64 --build-number "$number"
-          flutter build appbundle --release --build-number "$number"
-          mkdir out
-          cp "$(find build/app/outputs -name 'app-release*.apk' | head -1)" out/wallet-wise.apk
-          cp build/app/outputs/bundle/release/app-release.aab out/wallet-wise.aab
-      - name: Check that the app cannot go online
-        run: |
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/aapt2" dump permissions out/wallet-wise.apk | tee permissions.txt
-          if grep -q android.permission.INTERNET permissions.txt; then exit 1; fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: unsigned
-          path: out
-          retention-days: 7
-
-  emulator:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        # The oldest Android the app supports, and a recent one.
-        api: [24, 35]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: unsigned
-          path: out
-      - name: Start an Android emulator
-        env:
-          # The two tools below otherwise look for it in different places.
-          ANDROID_AVD_HOME: ${{ github.workspace }}/avd
-        run: |
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
-          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
-          (yes || true) | "$bin/sdkmanager" --install emulator platform-tools "$image" > /dev/null
-          echo no | "$bin/avdmanager" create avd --name test --package "$image" --device pixel_5
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          emulator=$!
-          for _ in $(seq 120); do
-            if ! kill -0 "$emulator" 2> /dev/null; then break; fi
-            if [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then exit 0; fi
-            sleep 3
-          done
-          tail -50 emulator.log
-          exit 1
-      - name: Sign with a throwaway key
-        run: |
-          keytool -genkeypair -keystore test.jks -storepass throwaway -keyalg RSA -keysize 2048 -alias test -dname CN=test
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" sign --ks test.jks --ks-pass pass:throwaway out/wallet-wise.apk
-      - run: tool/smoke_test.sh out/wallet-wise.apk shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screens-android-${{ matrix.api }}
-          path: shots
-          retention-days: 7
+  checks:
+    needs: number
+    uses: ./.github/workflows/checks.yml
+    with:
+      build-number: ${{ needs.number.outputs.build }}
 
   publish:
     if: github.event_name == 'push'
-    needs: [test, build, emulator]
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -148,70 +67,10 @@ jobs:
             --title "Wallet Wise $version (build $GITHUB_RUN_NUMBER)" \
             --notes "On your Android phone, download **wallet-wise.apk** and open it to install or update. The .aab file is for Google Play."
 
-  # Decides whether this run releases the app on Google Play: when the version in
-  # pubspec.yaml changed on main, or when someone pressed "Run workflow" there.
-  version:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    outputs:
-      name: ${{ steps.check.outputs.name }}
-      release: ${{ steps.check.outputs.release }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: check
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          version() { sed -n 's/^version: \([0-9.]*\).*/\1/p'; }
-          new=$(version < pubspec.yaml)
-          old=$(git show "$BEFORE:pubspec.yaml" 2> /dev/null | version || true)
-          if [ "$EVENT" = workflow_dispatch ] || [ "$new" != "$old" ]; then release=true; else release=false; fi
-          echo "Before: ${old:-unknown}. Now: $new. Release: $release."
-          echo "name=$new" >> "$GITHUB_OUTPUT"
-          echo "release=$release" >> "$GITHUB_OUTPUT"
-
-  # Setup and use: docs/google-play-pipeline.md
-  closed-testing:
-    if: needs.version.outputs.release == 'true'
-    needs: [version, test, build, emulator]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    concurrency:
-      group: closed-testing
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: unsigned
-          path: out
-      - name: Sign
-        env:
-          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo "::error::Add the SIGNING_KEYSTORE_BASE64 and SIGNING_PASSWORD repository secrets, then re-run this job."
-            exit 1
-          fi
-          key="$RUNNER_TEMP/release.jks"
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE" | base64 -d > "$key"
-          jarsigner -keystore "$key" -storepass:env PASSWORD out/wallet-wise.aab walletwise > /dev/null
-          jarsigner -verify out/wallet-wise.aab | grep -q 'jar verified'
-      - name: Release to closed testing
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          PLAY_TRACK: ${{ vars.PLAY_TRACK }}
-          VERSION: ${{ needs.version.outputs.name }}
-        run: python3 tool/play_release.py out/wallet-wise.aab android/play/release-notes.txt "$VERSION"
-
   # The browser preview at https://hasanawas.github.io/MoneyManager-/
   preview:
     if: github.event_name == 'push'
-    needs: test
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: read
