@@ -10,9 +10,11 @@ import 'package:wallet_wise/app.dart';
 import 'package:wallet_wise/core/money.dart';
 import 'package:wallet_wise/core/photo.dart';
 import 'package:wallet_wise/data/calc.dart';
+import 'package:wallet_wise/data/export.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
 import 'package:wallet_wise/data/phone_lock.dart';
+import 'package:wallet_wise/data/reminders.dart';
 import 'package:wallet_wise/ui/screens/account_detail.dart';
 import 'package:wallet_wise/ui/screens/account_form.dart';
 import 'package:wallet_wise/ui/screens/activity.dart';
@@ -20,9 +22,14 @@ import 'package:wallet_wise/ui/screens/overview.dart';
 import 'package:wallet_wise/ui/screens/categories.dart';
 import 'package:wallet_wise/ui/screens/change_currency.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
+import 'package:wallet_wise/ui/screens/exports.dart';
+import 'package:wallet_wise/ui/screens/goals.dart';
+import 'package:wallet_wise/ui/screens/import_page.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
+import 'package:wallet_wise/ui/screens/loans.dart';
 import 'package:wallet_wise/ui/screens/privacy.dart';
 import 'package:wallet_wise/ui/screens/profile.dart';
+import 'package:wallet_wise/ui/screens/reminders.dart';
 import 'package:wallet_wise/ui/screens/report_form.dart';
 import 'package:wallet_wise/ui/screens/reports.dart';
 import 'package:wallet_wise/ui/screens/settings.dart';
@@ -188,7 +195,50 @@ MoneyStore sampleStore() {
     )
     ..setBudget('groceries', 2500000)
     ..setBudget('eating-out', 900000)
-    ..setBudget('transport', 1500000);
+    ..setBudget('transport', 1500000)
+    ..setSetting('reminders', const ReminderChoice(on: true).toJson())
+    ..saveLoan(
+      Loan(
+        id: 'nimal',
+        name: 'Nimal',
+        lent: true,
+        opening: 1500000,
+        createdAt: 1,
+        due: d(2026, 12, 30),
+        note: 'For the bike repair',
+      ),
+    )
+    ..saveLoan(
+      const Loan(
+        id: 'sis',
+        name: 'My sister',
+        lent: false,
+        opening: -4000000,
+        createdAt: 2,
+      ),
+    )
+    ..saveTransaction(
+      Tx(
+        id: 'nimal-1',
+        kind: TxKind.loan,
+        amount: 500000,
+        accountId: 'bank',
+        date: d(2026, 12, 18),
+        payee: 'Nimal',
+        createdAt: 1,
+        loanId: 'nimal',
+      ),
+    )
+    ..saveGoal(
+      Goal(
+        id: 'laptop',
+        name: 'New laptop',
+        target: 35000000,
+        createdAt: 1,
+        due: d(2027, 6, 1),
+      ),
+    )
+    ..addToGoal('laptop', 12000000);
   return s;
 }
 
@@ -234,7 +284,7 @@ void main() {
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
   testWidgets('a new person can set up and record spending', (tester) async {
-    final store = newStore();
+    final store = newStore(bare: true);
     await start(tester, store);
     await shoot(tester, '00-welcome');
     await tester.tap(find.text('Get started'));
@@ -254,11 +304,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter an amount'), findsOneWidget);
     await tester.enterText(field('Amount'), '1250.50');
-    await tester.tap(find.text('Groceries'));
+    await tester.tap(find.text('Category (optional)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Type your own, or search'),
+      'Groceries',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make “Groceries”'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     expect(store.netPosition, 374950);
-    expect(store.transactions.single.categoryId, 'groceries');
+    final made = store.transactions.single.categoryId;
+    expect(store.category(made)?.name, 'Groceries');
     expect(find.textContaining('3,749.50'), findsWidgets);
   });
 
@@ -271,17 +330,25 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Amount'), '900');
-    await tester.ensureVisible(find.text('New'));
+    await tester.tap(find.text('Category (optional)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New'));
+    await shoot(tester, '02-pick-category');
+    await tester.tap(find.byTooltip('Add a subcategory to Eating out'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Pets');
-    await tester.tap(find.text('Save'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Name, such as Lunch'),
+      'Lunch out',
+    );
     await tester.pumpAndSettle();
-    final pets = store.categories.singleWhere((c) => c.name == 'Pets');
+    await shoot(tester, '02-new-subcategory');
+    await tester.tap(find.text('Make “Lunch out”'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eating out: Lunch out'), findsOneWidget);
+    final lunch = store.categories.singleWhere((c) => c.name == 'Lunch out');
+    expect(lunch.parentId, 'eating-out');
     await shoot(tester, '02-new-category');
 
-    await tester.ensureVisible(find.text('Edit'));
+    await tester.tap(find.text('Eating out: Lunch out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
@@ -294,12 +361,24 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(store.categories.first, isNot(first));
+    await shoot(tester, '02-categories');
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(180, 40));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     expect(store.transactions.length, before + 1);
-    expect(store.transactions.where((t) => t.categoryId == pets.id).length, 1);
+    expect(store.transactions.where((t) => t.categoryId == lunch.id).length, 1);
+    // The statistics count it in both.
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Statistics()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eating out').last);
+    await tester.pumpAndSettle();
+    await shoot(tester, '02-subcategory-statistics');
+    expect(find.text('Lunch out'), findsOneWidget);
+    expect(find.text('No subcategory'), findsOneWidget);
   });
 
   testWidgets('statistics show each category and its transactions', (
@@ -309,6 +388,7 @@ void main() {
     await start(tester, store);
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Statistics'), 200);
     await tester.tap(find.text('Statistics'));
     await tester.pumpAndSettle();
     final spent = spendingByCategory(store.transactions, store.month());
@@ -416,6 +496,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.category('bills')!.color, 'pink');
     await shoot(tester, '07-colored');
+  });
+
+  testWidgets('a file layout can be made and is remembered', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Exports()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save without sharing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Give your file a name'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'For my accountant');
+    await tester.tap(find.text('Excel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'export-columns');
+    await tester.tap(find.bySemanticsLabel('Show Category'));
+    await tester.tap(find.byTooltip('Rename Name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Shop');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Date, Shop, Account, Amount'), findsOneWidget);
+    await tester.tap(find.byTooltip('Save without sharing'));
+    await tester.pumpAndSettle();
+    expect(find.text('For my accountant'), findsOneWidget);
+    expect(store.exports.last.format, ExportFormat.excel);
+  });
+
+  testWidgets('activity turns a month at a time', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    final spent = flowIn(store.transactions, store.month(1)).expense;
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text(store.currency.format(spent)), findsOneWidget);
+    await tester.tap(find.text('Income'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly salary'), findsOneWidget);
+    await tester.tap(find.text('Everything'));
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly salary'), findsNothing);
+    expect(find.text('Rent'), findsOneWidget);
+    // A search looks beyond this month.
+    await tester.enterText(find.byType(TextField), 'ministry');
+    await tester.pumpAndSettle();
+    expect(find.text('Ministry of Crab'), findsOneWidget);
   });
 
   testWidgets('the menu bar follows the person', (tester) async {
@@ -591,6 +728,68 @@ void main() {
     expect(find.text('Wallet Wise is locked'), findsNothing);
   });
 
+  const statement = [
+    ['Date', 'Description', 'Debit', 'Credit', 'Category'],
+    ['01/12/2026', 'Rent', '65,000.00', '', 'Rent & home'],
+    ['02/12/2026', 'Rent', '65,000.00', '', 'Rent & home'],
+    ['20/12/2026', 'Tea shop', '450.00', '', 'Snacks'],
+    ['21/12/2026', 'Refund', '', '1,200.00', ''],
+    ['Total', '', '130,450.00', '1,200.00', ''],
+  ];
+
+  testWidgets('lend money and get a part back', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final before = store.balance(store.account('cash')!);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Loans()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '1000');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Kamal');
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Add'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(store.balance(store.account('cash')!), before - 100000);
+    await tester.tap(find.text('Kamal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('They paid me'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '400');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kamal owes you'), findsOneWidget);
+    expect(find.text('Rs\u00A0600.00'), findsOneWidget);
+  });
+
+  testWidgets('import leaves out what is already there, and can be undone', (
+    tester,
+  ) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final count = store.transactions.length;
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImportPage(statement, account: store.account('bank')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add 3'));
+    await tester.pumpAndSettle();
+    expect(store.transactions, hasLength(count + 3));
+    expect(store.categories.any((c) => c.name == 'Snacks'), isTrue);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.transactions, hasLength(count));
+    expect(store.categories.any((c) => c.name == 'Snacks'), isFalse);
+  });
+
   Future<void> tour(
     WidgetTester tester,
     MoneyStore store,
@@ -600,10 +799,29 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -600));
     await tester.pumpAndSettle();
     await shoot(tester, '$prefix-overview2');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await shoot(tester, '$prefix-overview3');
     for (final tab in ['Activity', 'Accounts', 'Plan', 'Reports']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       await shoot(tester, '$prefix-${tab.toLowerCase()}');
+      if (tab == 'Plan') {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$prefix-plan2');
+      }
+      if (tab == 'Reports') {
+        for (var i = 2; i < 6; i++) {
+          await tester.drag(
+            find.byType(ListView).last,
+            const Offset(0, -560),
+            warnIfMissed: false,
+          );
+          await tester.pumpAndSettle();
+          await shoot(tester, '$prefix-reports$i');
+        }
+      }
     }
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     for (final (name, screen) in <(String, Widget)>[
@@ -624,6 +842,8 @@ void main() {
       ),
       ('report', const ReportView('spending')),
       ('report-form', const ReportForm()),
+      ('exports', const Exports()),
+      ('export-form', ExportForm(existing: store.exports.first)),
       ('account-form', AccountForm(existing: store.account('card'))),
       ('settings', const Settings()),
       ('categories', const Categories()),
@@ -633,10 +853,23 @@ void main() {
       ('profile', const Profile()),
       ('themes', const Themes()),
       ('privacy', const PrivacyPolicy()),
+      ('loans', const Loans()),
+      ('loan', const LoanDetail('nimal')),
+      ('loan-form', const LoanForm()),
+      ('loan-payment', const LoanPayment('nimal', moneyIn: true, amount: 5)),
+      ('goal', const GoalDetail('laptop')),
+      ('goal-form', const GoalForm()),
+      ('reminders', const RemindersPage()),
+      ('import', const ImportPage(statement)),
     ]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => screen));
       await tester.pumpAndSettle();
       await shoot(tester, '$prefix-$name');
+      if (name == 'import' || name == 'reminders') {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$prefix-${name}2');
+      }
       nav.pop();
       await tester.pumpAndSettle();
     }

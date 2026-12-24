@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -37,26 +36,13 @@ Future<bool> _shareFile(String name, List<int> bytes, String type) async {
   }
 }
 
-Future<void> exportSpreadsheet(BuildContext context) async {
-  final store = Money.read(context);
-  final go = await confirm(
-    context,
-    title: 'Export to a spreadsheet?',
-    body: 'Anyone who gets this file can read your transactions. It has no password.',
-    action: 'Export',
-  );
-  if (!go) return;
-  if (!context.mounted) return;
-  await shareReport(
-    context,
-    'wallet-wise-${isoDay(store.today)}.csv',
-    () async => csvBytes(store.toCsv()),
-    'text/csv',
-  );
+/// A name phones and computers accept for a file.
+String fileName(String name) {
+  final clean = name
+      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
+      .replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
+  return clean.isEmpty ? 'Wallet Wise' : clean;
 }
-
-/// The mark at the start makes Excel read accented letters correctly.
-List<int> csvBytes(String csv) => [0xEF, 0xBB, 0xBF, ...utf8.encode(csv)];
 
 Future<void> shareReport(
   BuildContext context,
@@ -65,7 +51,8 @@ Future<void> shareReport(
   String type,
 ) async {
   try {
-    await _shareFile(name, await make(), type);
+    final bytes = await busy(context, 'Making your file', make);
+    await _shareFile(name, bytes, type);
   } catch (_) {
     if (context.mounted) notify(context, 'We couldn’t share that. Try again.');
   }
@@ -79,7 +66,7 @@ Future<void> makeBackup(BuildContext context) async {
   );
   if (password == null || !context.mounted) return;
   try {
-    final bytes = await _busy(
+    final bytes = await busy(
       context,
       'Encrypting your backup',
       () => sealBackup(store.export(), password),
@@ -124,7 +111,7 @@ Future<void> restoreBackup(BuildContext context) async {
   );
   if (password == null || !context.mounted) return;
   try {
-    final data = await _busy(
+    final data = await busy(
       context,
       'Opening your backup',
       () => openBackup(bytes, password),
@@ -150,7 +137,7 @@ Future<void> restoreBackup(BuildContext context) async {
   }
 }
 
-Future<T> _busy<T>(
+Future<T> busy<T>(
   BuildContext context,
   String message,
   Future<T> Function() work,

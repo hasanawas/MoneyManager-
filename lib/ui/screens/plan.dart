@@ -1,21 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
-import '../../data/calc.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'goals.dart';
+import 'loans.dart';
+import 'reminders.dart';
 
-/// Budgets, and transactions that repeat.
+/// Budgets, savings goals, loans, and transactions that repeat.
 class Plan extends StatelessWidget {
   const Plan({super.key});
 
   @override
   Widget build(BuildContext context) {
     final store = Money.of(context);
-    final spent = spendingByCategory(store.transactions, store.month());
     final budgeted = store.categories.where(
       (c) => store.budgets.containsKey(c.id),
     );
@@ -46,9 +47,49 @@ class Plan extends StatelessWidget {
             )
           else
             for (final c in budgeted) ...[
-              BudgetPanel(c, spent[c.id] ?? 0, store.budgets[c.id]!),
+              BudgetPanel(c, store.spentOn(c.id), store.budgets[c.id]!),
               const SizedBox(height: 12),
             ],
+          SectionTitle(
+            'Savings goals',
+            action: store.goals.isEmpty ? null : 'Add',
+            onAction: () => open<void>(context, const GoalForm()),
+          ),
+          if (store.goals.isEmpty)
+            Panel(
+              child: EmptyState(
+                icon: Icons.flag_outlined,
+                title: 'Save for something',
+                body:
+                    'Name it, set the amount, and see how much to put aside each '
+                    'month.',
+                action: 'Set a goal',
+                onAction: () => open<void>(context, const GoalForm()),
+              ),
+            )
+          else
+            for (final g in store.goals) ...[
+              GoalPanel(g),
+              const SizedBox(height: 12),
+            ],
+          SectionTitle(
+            'Lent and borrowed',
+            action: store.loans.isEmpty ? null : 'Add',
+            onAction: () => open<void>(context, const LoanForm()),
+          ),
+          if (store.loans.isEmpty)
+            Panel(
+              child: EmptyState(
+                icon: Icons.handshake_outlined,
+                title: 'Remember who owes whom',
+                body:
+                    'Note money you lent or borrowed, and each part paid back.',
+                action: 'Add one',
+                onAction: () => open<void>(context, const LoanForm()),
+              ),
+            )
+          else
+            const LoanSummary(),
           const SectionTitle('Repeating'),
           if (store.recurring.isEmpty)
             const Panel(
@@ -100,7 +141,7 @@ class Plan extends StatelessWidget {
                   categoryIcon(c),
                   color: categoryColor(context, c),
                 ),
-                title: Text(c.name),
+                title: Text(store.categoryName(c.id)),
                 onTap: () => Navigator.pop(context, c),
               ),
           ],
@@ -116,13 +157,15 @@ Future<void> _editBudget(BuildContext context, Category c) async {
   final current = store.budgets[c.id];
   final amount = await askAmount(
     context,
-    title: '${c.name} budget',
+    title: '${store.categoryName(c.id)} budget',
     label: 'Each month',
     helper: current == null ? null : 'Clear the amount to remove this budget.',
     initial: current,
     allowZero: current != null,
   );
-  if (amount != null) store.setBudget(c.id, amount);
+  if (amount == null) return;
+  store.setBudget(c.id, amount);
+  if (amount > 0 && context.mounted) await offerReminders(context);
 }
 
 class BudgetPanel extends StatelessWidget {
@@ -153,7 +196,10 @@ class BudgetPanel extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(category.name, style: context.text.titleMedium),
+                child: Text(
+                  Money.of(context).categoryName(category.id),
+                  style: context.text.titleMedium,
+                ),
               ),
               Text(
                 '${(spent * 100 / budget).round()}%',

@@ -26,7 +26,11 @@ class _InsightsState extends State<Insights> {
     final store = Money.of(context);
     final month = store.month(_back);
     final flow = flowIn(store.transactions, month);
-    final spending = spendingByCategory(store.transactions, month);
+    final spending = spendingByCategory(
+      store.transactions,
+      month,
+      parents: store.parents,
+    );
     // Six months at a time, moving along once the chosen one falls outside.
     final page = _back ~/ 6 * 6;
     final months = [for (var i = page + 5; i >= page; i--) store.month(i)];

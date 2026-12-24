@@ -1,6 +1,29 @@
 import '../data/models.dart';
 import '../data/store.dart';
 
+/// What the made-up person sorts their money into.
+const sampleCategories = [
+  Category(id: 'groceries', name: 'Groceries', income: false, icon: 'cart'),
+  Category(id: 'eating-out', name: 'Eating out', income: false, icon: 'food'),
+  Category(id: 'transport', name: 'Transport', income: false, icon: 'car'),
+  Category(id: 'home', name: 'Rent & home', income: false, icon: 'home'),
+  Category(id: 'bills', name: 'Bills', income: false, icon: 'bill'),
+  Category(id: 'phone', name: 'Phone & internet', income: false, icon: 'phone'),
+  Category(id: 'health', name: 'Health', income: false, icon: 'health'),
+  Category(id: 'shopping', name: 'Shopping', income: false, icon: 'bag'),
+  Category(id: 'fun', name: 'Entertainment', income: false, icon: 'fun'),
+  Category(id: 'education', name: 'Education', income: false, icon: 'school'),
+  Category(id: 'family', name: 'Family', income: false, icon: 'family'),
+  Category(id: 'travel', name: 'Travel', income: false, icon: 'travel'),
+  Category(id: 'giving', name: 'Gifts & giving', income: false, icon: 'gift'),
+  Category(id: 'fees', name: 'Bank fees', income: false, icon: 'bank'),
+  Category(id: 'salary', name: 'Salary', income: true, icon: 'work'),
+  Category(id: 'business', name: 'Business', income: true, icon: 'store'),
+  Category(id: 'interest', name: 'Interest', income: true, icon: 'savings'),
+  Category(id: 'refund', name: 'Refunds', income: true, icon: 'refund'),
+  Category(id: 'gift-in', name: 'Gifts', income: true, icon: 'gift'),
+];
+
 /// Fills an empty store with a made-up person's last six months.
 void addSampleData(MoneyStore store) {
   var n = 0;
@@ -37,6 +60,7 @@ void addSampleData(MoneyStore store) {
   store
     ..setSetting('currency', 'LKR')
     ..setSetting('onboarded', '1');
+  sampleCategories.forEach(store.saveCategory);
   for (final a in const [
     Account(
       id: 'bank',
@@ -165,5 +189,25 @@ void addSampleData(MoneyStore store) {
   store
     ..setBudget('groceries', 2500000)
     ..setBudget('eating-out', 800000)
-    ..setBudget('transport', 1500000);
+    ..setBudget('transport', 1500000)
+    ..saveGoal(
+      Goal(
+        id: 'laptop',
+        name: 'New laptop',
+        target: 35000000,
+        createdAt: 1,
+        due: DateTime(today.year, today.month + 6),
+      ),
+    )
+    ..addToGoal('laptop', 12000000)
+    ..saveLoan(
+      Loan(
+        id: 'nimal',
+        name: 'Nimal',
+        lent: true,
+        opening: 1500000,
+        createdAt: 1,
+        due: DateTime(today.year, today.month, today.day + 7),
+      ),
+    );
 }

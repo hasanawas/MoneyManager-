@@ -3,18 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
 import '../../data/calc.dart';
+import '../../data/insights.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
-import '../widgets/category_bars.dart';
+import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
+import '../widgets/month_charts.dart';
 import '../widgets/tx_tile.dart';
 import 'account_detail.dart';
 import 'account_form.dart';
 import 'customize_home.dart';
+import 'goals.dart';
 import 'insights.dart';
+import 'loans.dart';
 import 'plan.dart' show BudgetPanel;
 import 'profile.dart';
 import 'reports.dart';
@@ -108,6 +112,24 @@ class Overview extends StatelessWidget {
             ],
           ),
         ];
+      case HomeSection.pace:
+        return [
+          if (flowIn(
+                store.transactions,
+                Period(store.month(1).start, store.today),
+              ).expense >
+              0) ...[
+            SectionTitle(section.label),
+            const SpendingPace(),
+          ],
+        ];
+      case HomeSection.insights:
+        return [
+          if (insightsOf(store, (_) => '').isNotEmpty) ...[
+            SectionTitle(section.label),
+            const InsightList(limit: 3),
+          ],
+        ];
       case HomeSection.upcoming:
         final upcoming = _upcoming(store);
         return [
@@ -117,7 +139,11 @@ class Overview extends StatelessWidget {
           ],
         ];
       case HomeSection.spending:
-        final spending = spendingByCategory(store.transactions, store.month());
+        final spending = spendingByCategory(
+          store.transactions,
+          store.month(),
+          parents: store.parents,
+        );
         return [
           if (spending.isNotEmpty) ...[
             SectionTitle(
@@ -126,8 +152,18 @@ class Overview extends StatelessWidget {
               onAction: () => open<void>(context, const Statistics()),
             ),
             Panel(
-              onTap: () => open<void>(context, const Statistics()),
-              child: CategoryBars(spending, limit: 4),
+              child: SpendingRing(
+                spending,
+                onTap: (id) => open<void>(
+                  context,
+                  CategoryStatistics(
+                    id,
+                    income: false,
+                    period: store.month(),
+                    title: monthLabel(store.month()),
+                  ),
+                ),
+              ),
             ),
           ],
         ];
@@ -164,15 +200,29 @@ class Overview extends StatelessWidget {
           ]),
         ];
       case HomeSection.budgets:
-        final spent = spendingByCategory(store.transactions, store.month());
         final budgeted = store.categories.where(
           (c) => store.budgets.containsKey(c.id),
         );
         return [
           if (budgeted.isNotEmpty) SectionTitle(section.label),
           for (final c in budgeted) ...[
-            BudgetPanel(c, spent[c.id] ?? 0, store.budgets[c.id]!),
+            BudgetPanel(c, store.spentOn(c.id), store.budgets[c.id]!),
             const SizedBox(height: 12),
+          ],
+        ];
+      case HomeSection.goals:
+        return [
+          if (store.goals.isNotEmpty) SectionTitle(section.label),
+          for (final g in store.goals) ...[
+            GoalPanel(g),
+            const SizedBox(height: 12),
+          ],
+        ];
+      case HomeSection.loans:
+        return [
+          if (store.loans.any(store.isOpen)) ...[
+            SectionTitle(section.label),
+            const LoanSummary(),
           ],
         ];
       case HomeSection.reports:
@@ -204,6 +254,10 @@ class Overview extends StatelessWidget {
         if (store.statusOf(card) case CardStatus(:final dueDate?, :final due)
             when due > 0)
           (dueDate, _CardDue(card, dueDate, due)),
+      for (final l in store.loans)
+        if (l.due case final due?
+            when store.isOpen(l) && daysBetween(store.today, due) <= 14)
+          (due, LoanTile(l)),
       for (final r in store.recurring)
         if (!r.paused && daysBetween(store.today, r.next) <= 14)
           (r.next, _RepeatDue(r)),
@@ -396,6 +450,7 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (!store.hideAmounts) const _Trend(),
                 if (have + owe > 0 && !store.hideAmounts) ...[
                   const SizedBox(height: 20),
                   _Split(have: have, owe: owe),
@@ -415,6 +470,59 @@ class _Header extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// How the total moved over the last three months.
+class _Trend extends StatefulWidget {
+  const _Trend();
+
+  @override
+  State<_Trend> createState() => _TrendState();
+}
+
+class _TrendState extends State<_Trend> {
+  int? _touched;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Money.of(context);
+    final oldest = store.transactions.lastOrNull?.date ?? store.today;
+    final from = addDays(store.today, -90);
+    final days = positionHistory(store, oldest.isAfter(from) ? oldest : from);
+    // Too short a line says nothing.
+    if (days.length < 8) return const SizedBox.shrink();
+    final (day, amount) = days[_touched ?? days.length - 1];
+    final change = store.netPosition - days.first.$2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _touched != null
+              ? '${shortDay(day)}: ${moneyText(context, amount)}'
+              : change == 0
+              ? 'Same as on ${shortDay(days.first.$1)}'
+              : '${change > 0 ? 'Up' : 'Down'} ${moneyText(context, change.abs())} '
+                    'since ${shortDay(days.first.$1)}',
+          style: context.text.bodyMedium?.copyWith(color: Colors.white),
+        ),
+        const SizedBox(height: 8),
+        LineChart(
+          [
+            LineSeries(
+              [for (final d in days) d.$2],
+              context.shades.accent.soft,
+              filled: true,
+            ),
+          ],
+          height: 72,
+          fromZero: false,
+          ring: Brand.midnight,
+          onTouch: (i) => setState(() => _touched = i),
+          label: 'Your total over the last ${days.length} days',
+        ),
+      ],
     );
   }
 }

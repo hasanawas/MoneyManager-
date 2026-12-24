@@ -178,7 +178,7 @@ class _ReportFormState extends State<ReportForm> {
                   ),
                   choices(
                     store.categories.where((c) => c.income == _income),
-                    (c) => c.name,
+                    (c) => store.categoryName(c.id),
                     (c) => _categories.contains(c.id),
                     (c) => toggle(_categories, c.id),
                   ),

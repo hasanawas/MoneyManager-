@@ -12,14 +12,21 @@ An Android app that shows all your money in one place: bank accounts, savings, c
 - Expenses, income, and transfers with fees
 - Credit cards: limit, statement, what is due and when
 - Debit cards that spend from their bank account, so nothing is counted twice
-- Budgets, and transactions that repeat by themselves
+- Your own categories and subcategories
+- Activity a month at a time, with what you earned and spent
+- Graphs and short facts on the home page and in Reports
+- Budgets, savings goals, and transactions that repeat by themselves
+- Money lent and borrowed, paid back in parts
+- Reminders before cards, bills and loans are due, and when a budget runs low
+- Import from Excel (.xlsx) or CSV files, with a preview, duplicate check and undo
 - Your own reports by date, account and category, shared as PDF or spreadsheet
+- Files laid out your way: choose columns, dates, grouping, colors and a logo, and share them as PDF, Excel, Word or CSV
 - A home screen you arrange, five accent colours, light and dark mode, and months that start on your payday
 - Encrypted backup files, protected by a password you choose
 
 ## Privacy
 
-The database is encrypted with a key held in the phone's secure storage. The app has no internet permission. Data leaves the phone only when you share a backup, report or export yourself. Read the full [privacy policy](PRIVACY.md).
+The database is encrypted with a key held in the phone's secure storage. The app has no internet permission, and reminders are made on the phone. Data leaves the phone only when you share a backup, report or export yourself. Read the full [privacy policy](PRIVACY.md).
 
 ## Building it
 
@@ -34,6 +41,6 @@ When a merge to `main` raises the version in `pubspec.yaml`, the **Release to Cl
 ## Known limits
 
 - One currency at a time.
-- PDF reports can't draw Sinhala, Tamil, Arabic or emoji. Spreadsheet exports can.
+- In PDFs, text in Sinhala, Tamil, Arabic or emoji is drawn as a picture, so it can't be selected or searched.
 
 Figtree is used under the SIL Open Font License, in `assets/fonts/OFL.txt`.

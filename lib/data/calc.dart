@@ -30,12 +30,18 @@ MoneyFlow flowIn(Iterable<Tx> txs, Period period) {
   return MoneyFlow(income, expense);
 }
 
-/// Category id to amount spent, largest first.
-Map<String, int> spendingByCategory(Iterable<Tx> txs, Period period) {
+/// Category id to amount spent, largest first. Subcategories count towards the
+/// category in [parents], if they have one there.
+Map<String, int> spendingByCategory(
+  Iterable<Tx> txs,
+  Period period, {
+  Map<String, String> parents = const {},
+}) {
   final sums = <String, int>{};
   for (final t in txs) {
     if (t.kind != TxKind.expense || !period.contains(t.date)) continue;
-    final id = t.categoryId ?? Category.otherExpense;
+    final own = t.categoryId ?? Category.otherExpense;
+    final id = parents[own] ?? own;
     sums[id] = (sums[id] ?? 0) + t.amount;
   }
   final entries = sums.entries.toList()

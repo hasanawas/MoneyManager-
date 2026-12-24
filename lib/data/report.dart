@@ -150,11 +150,15 @@ class Report {
   int get total => transactions.fold(0, (sum, t) => sum + t.amount);
 }
 
+/// [parents] maps each subcategory to its category, which then takes in its
+/// amounts, unless [splitCategories] is set.
 Report runReport(
   ReportSpec spec,
   List<Tx> txs, {
   required DateTime today,
   int monthStart = 1,
+  Map<String, String> parents = const {},
+  bool splitCategories = false,
 }) {
   final fallback = spec.income ? Category.otherIncome : Category.otherExpense;
   final oldest = txs.isEmpty
@@ -168,7 +172,8 @@ Report runReport(
           period.contains(t.date) &&
           (spec.accounts.isEmpty || spec.accounts.any(t.touches)) &&
           (spec.categories.isEmpty ||
-              spec.categories.contains(t.categoryId ?? fallback)))
+              spec.categories.contains(t.categoryId ?? fallback) ||
+              spec.categories.contains(parents[t.categoryId])))
         t,
   ];
 
@@ -177,7 +182,10 @@ Report runReport(
   final spelling = <String, String>{};
   for (final t in matching) {
     final key = switch (spec.group) {
-      ReportGroup.category => t.categoryId ?? fallback,
+      ReportGroup.category =>
+        (splitCategories ? null : parents[t.categoryId]) ??
+            t.categoryId ??
+            fallback,
       ReportGroup.account => t.cardId ?? t.accountId,
       ReportGroup.payee => spelling.putIfAbsent(
         t.payee.trim().toLowerCase(),

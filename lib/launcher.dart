@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'data/phone_reminders.dart';
 import 'data/store.dart';
 import 'data/vault.dart';
 import 'ui/theme.dart';
@@ -28,7 +29,9 @@ class _LauncherState extends State<Launcher> {
     setState(() => _error = null);
     try {
       final store = MoneyStore(await Vault.open());
-      if (mounted) setState(() => _store = store);
+      if (!mounted) return;
+      setState(() => _store = store);
+      PhoneReminders(store);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
