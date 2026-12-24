@@ -1,6 +1,5 @@
-First version of Wallet Wise.
-- Track bank accounts, cards and cash in one place
-- Set budgets and repeating transactions
-- See your spending by category
-- Choose your own theme, categories and home screen
-- Works without internet
+New: optional Google backup.
+- Turn it on in Settings to save one backup a day in your own Google Drive
+- Backups are locked with a password only you know
+- Bring everything back on a new phone with Restore from Google
+- It's off until you turn it on, and the app still works without internet
