@@ -29,6 +29,8 @@ Set `SHOTS=/some/folder` when running the tests to save a picture of every scree
 
 Each push to `main` runs the tests, builds the signed app and publishes it under [Releases](https://github.com/hasanawas/MoneyManager-/releases). That needs two repository secrets: `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. Updates only install over a version signed with the same key, so keep a copy of it.
 
+When a merge to `main` raises the version in `pubspec.yaml`, the same workflow releases it to closed testing on Google Play. See [the setup and how to use it](docs/google-play-pipeline.md).
+
 ## Known limits
 
 - One currency at a time.

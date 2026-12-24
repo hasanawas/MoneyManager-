@@ -1,0 +1,6 @@
+First version of Wallet Wise.
+- Track bank accounts, cards and cash in one place
+- Set budgets and repeating transactions
+- See your spending by category
+- Choose your own theme, categories and home screen
+- Works without internet
