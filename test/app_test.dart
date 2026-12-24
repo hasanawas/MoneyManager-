@@ -340,6 +340,7 @@ void main() {
     await start(tester, store);
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Statistics'), 200);
     await tester.tap(find.text('Statistics'));
     await tester.pumpAndSettle();
     final spent = spendingByCategory(store.transactions, store.month());
@@ -479,6 +480,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('For my accountant'), findsOneWidget);
     expect(store.exports.last.format, ExportFormat.excel);
+  });
+
+  testWidgets('activity turns a month at a time', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    final spent = flowIn(store.transactions, store.month(1)).expense;
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text(store.currency.format(spent)), findsOneWidget);
+    await tester.tap(find.text('Income'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly salary'), findsOneWidget);
+    await tester.tap(find.text('Everything'));
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly salary'), findsNothing);
+    expect(find.text('Rent'), findsOneWidget);
+    // A search looks beyond this month.
+    await tester.enterText(find.byType(TextField), 'ministry');
+    await tester.pumpAndSettle();
+    expect(find.text('Ministry of Crab'), findsOneWidget);
   });
 
   testWidgets('the menu bar follows the person', (tester) async {
@@ -663,10 +689,24 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -600));
     await tester.pumpAndSettle();
     await shoot(tester, '$prefix-overview2');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await shoot(tester, '$prefix-overview3');
     for (final tab in ['Activity', 'Accounts', 'Plan', 'Reports']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       await shoot(tester, '$prefix-${tab.toLowerCase()}');
+      if (tab == 'Reports') {
+        for (var i = 2; i < 6; i++) {
+          await tester.drag(
+            find.byType(ListView).last,
+            const Offset(0, -560),
+            warnIfMissed: false,
+          );
+          await tester.pumpAndSettle();
+          await shoot(tester, '$prefix-reports$i');
+        }
+      }
     }
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     for (final (name, screen) in <(String, Widget)>[

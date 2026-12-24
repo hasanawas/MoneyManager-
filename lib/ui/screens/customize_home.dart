@@ -7,8 +7,10 @@ import 'home.dart';
 
 enum HomeSection {
   month('This month', 'Money in and money out'),
+  pace('Spending so far', 'This month against the one before'),
   upcoming('Coming up', 'Card payments and repeating transactions'),
-  spending('Where it went', 'Your biggest spending categories'),
+  spending('Where it went', 'Your spending by category'),
+  insights('Good to know', 'What changed and what to watch'),
   latest('Latest', 'Your five newest transactions'),
   accounts('Accounts', 'Every balance'),
   budgets('Budgets', 'What’s left this month'),
@@ -19,7 +21,7 @@ enum HomeSection {
 
   static List<HomeSection> shown(MoneyStore store) =>
       switch (store.homeSections) {
-        null => [month, upcoming, spending, latest],
+        null => [month, pace, upcoming, spending, insights, latest],
         final names => [for (final n in names) ?values.asNameMap()[n]],
       };
 }
