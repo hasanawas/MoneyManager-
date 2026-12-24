@@ -23,7 +23,7 @@ Report _run(
   Period? period, {
   required bool income,
   String? category,
-  ReportGroup group = ReportGroup.category,
+  bool split = false,
 }) => runReport(
   ReportSpec(
     id: '',
@@ -32,12 +32,13 @@ Report _run(
     range: period == null ? ReportRange.allTime : ReportRange.custom,
     from: period?.start,
     to: period?.end,
-    group: group,
     categories: {?category},
   ),
   store.transactions,
   today: store.today,
   monthStart: store.monthStart,
+  parents: store.parents,
+  splitCategories: split,
 );
 
 String _count(int n) => n == 1 ? '1 transaction' : '$n transactions';
@@ -75,7 +76,8 @@ class _StatisticsState extends State<Statistics> {
     final used = {for (final r in report.rows) r.key};
     final unused = [
       for (final c in store.categories)
-        if (c.income == _income && !used.contains(c.id)) c.name,
+        if (c.income == _income && c.parentId == null && !used.contains(c.id))
+          c.name,
     ];
     final quiet = TextStyle(color: context.shades.quiet);
 
@@ -217,7 +219,14 @@ class CategoryStatistics extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = Money.of(context);
     final Category? category = store.category(id);
-    final report = _run(store, period, income: income, category: id);
+    final report = _run(
+      store,
+      period,
+      income: income,
+      category: id,
+      split: true,
+    );
+    final parts = report.rows.any((r) => r.key != id) ? report.rows : const [];
     final months = [
       for (var back = 0; back < 6; back++)
         (
@@ -229,7 +238,9 @@ class CategoryStatistics extends StatelessWidget {
     final color = income ? context.shades.moneyIn : null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(category?.name ?? 'Other')),
+      appBar: AppBar(
+        title: Text(category == null ? 'Other' : store.categoryName(id)),
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
@@ -250,6 +261,34 @@ class CategoryStatistics extends StatelessWidget {
               ],
             ),
           ),
+          if (parts.isNotEmpty) ...[
+            const SectionTitle('Subcategories'),
+            Panel(
+              child: RankedBars(color: color, [
+                for (final r in parts)
+                  BarRow(
+                    r.key == id
+                        ? 'No subcategory'
+                        : store.category(r.key)?.name ?? 'Other',
+                    r.amount,
+                    icon: categoryIcon(store.category(r.key)),
+                    iconColor: categoryColor(context, store.category(r.key)),
+                    note: _count(r.count),
+                    onTap: r.key == id
+                        ? null
+                        : () => open<void>(
+                            context,
+                            CategoryStatistics(
+                              r.key,
+                              income: income,
+                              period: period,
+                              title: title,
+                            ),
+                          ),
+                  ),
+              ]),
+            ),
+          ],
           const SectionTitle('Last six months'),
           Panel(
             child: RankedBars(shares: false, color: color, [

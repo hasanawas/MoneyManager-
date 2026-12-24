@@ -182,6 +182,94 @@ void main() {
       db.close();
     });
 
+    test('a subcategory counts towards its category', () {
+      final db = openMoneyInMemory();
+      final s = newStore(db: db)
+        ..saveAccount(bank)
+        ..saveCategory(
+          const Category(
+            id: 'lunch',
+            name: 'Lunch',
+            income: false,
+            icon: 'food',
+            parentId: 'eating-out',
+          ),
+        )
+        ..setBudget('eating-out', 1000)
+        ..saveTransaction(
+          tx(TxKind.expense, 300, 'bank', d(2026, 12, 1), category: 'lunch'),
+        )
+        ..saveTransaction(
+          tx(
+            TxKind.expense,
+            200,
+            'bank',
+            d(2026, 12, 2),
+            category: 'eating-out',
+          ),
+        );
+      expect(s.categoryName('lunch'), 'Eating out: Lunch');
+      expect(s.spentOn('eating-out'), 500);
+      expect(s.spentOn('lunch'), 300);
+      expect(
+        spendingByCategory(s.transactions, s.month(), parents: s.parents),
+        {'eating-out': 500},
+      );
+      Report run({Set<String> only = const {}, bool split = false}) =>
+          runReport(
+            ReportSpec(id: '', name: '', categories: only),
+            s.transactions,
+            today: s.today,
+            parents: s.parents,
+            splitCategories: split,
+          );
+      expect(run(only: {'eating-out'}).total, 500);
+      expect(run(only: {'lunch'}).total, 300);
+      expect(run().rows.single.key, 'eating-out');
+      expect(run(split: true).rows.map((r) => r.key), ['lunch', 'eating-out']);
+
+      // A backup keeps it, whichever comes first in the file.
+      final copy = newStore()..import(s.export());
+      expect(copy.parents, {'lunch': 'eating-out'});
+
+      s.deleteCategory(s.category('lunch')!);
+      expect(s.transactions.map((t) => t.categoryId).toSet(), {'eating-out'});
+      expect(newStore(db: db).spentOn('eating-out'), 500);
+    });
+
+    test('deleting a category deletes its subcategories', () {
+      final s = newStore()
+        ..saveAccount(bank)
+        ..saveCategory(
+          const Category(
+            id: 'lunch',
+            name: 'Lunch',
+            income: false,
+            icon: 'food',
+            parentId: 'eating-out',
+          ),
+        )
+        ..saveTransaction(
+          tx(TxKind.expense, 300, 'bank', d(2026, 12, 1), category: 'lunch'),
+        )
+        ..deleteCategory(
+          Category(
+            id: 'eating-out',
+            name: 'Eating out',
+            income: false,
+            icon: 'food',
+          ),
+        );
+      expect(s.category('lunch'), isNull);
+      expect(s.transactions.single.categoryId, Category.otherExpense);
+    });
+
+    test('a new person starts without ready-made categories', () {
+      final s = newStore(bare: true);
+      expect(s.categories.map((c) => c.name), ['Other', 'Other']);
+      expect(s.unusedCategories, isEmpty);
+    });
+
     test('categories keep the order they are put in', () {
       final s = newStore();
       List<String> ids({bool income = false}) => [

@@ -53,7 +53,7 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt2" dump permissions out/wallet-wise.apk | tee permissions.txt
           # Internet is only for the optional Google backup.
-          if grep uses-permission permissions.txt | grep -vE "'(android\.permission\.(INTERNET|USE_BIOMETRIC|USE_FINGERPRINT)|com\.hasanawas\.walletwise\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then exit 1; fi
+          if grep uses-permission permissions.txt | grep -vE "'(android\.permission\.(INTERNET|USE_BIOMETRIC|USE_FINGERPRINT|RECEIVE_BOOT_COMPLETED|POST_NOTIFICATIONS|VIBRATE)|com\.hasanawas\.walletwise\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned

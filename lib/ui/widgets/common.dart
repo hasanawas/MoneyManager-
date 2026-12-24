@@ -191,6 +191,7 @@ class Meter extends StatelessWidget {
     borderRadius: BorderRadius.circular(height / 2),
     child: SizedBox(
       height: height,
+      width: double.infinity,
       child: ColoredBox(
         color: track ?? context.shades.line,
         child: FractionallySizedBox(

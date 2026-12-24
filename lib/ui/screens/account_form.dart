@@ -6,6 +6,7 @@ import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'reminders.dart';
 
 class AccountForm extends StatefulWidget {
   const AccountForm({super.key, this.existing});
@@ -64,7 +65,7 @@ class _AccountFormState extends State<AccountForm> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     setState(() => _tried = true);
     if (!_form.currentState!.validate() || (_debit && _linked == null)) return;
     final store = Money.read(context);
@@ -91,6 +92,10 @@ class _AccountFormState extends State<AccountForm> {
         archived: widget.existing?.archived ?? false,
       ),
     );
+    if (_credit && _statementDay != null && _dueDay != null) {
+      await offerReminders(context);
+      if (!mounted) return;
+    }
     Navigator.pop(context);
     notify(
       context,

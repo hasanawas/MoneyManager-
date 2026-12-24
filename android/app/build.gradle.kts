@@ -6,10 +6,12 @@ plugins {
 
 android {
     namespace = "com.hasanawas.walletwise"
-    compileSdk = flutter.compileSdkVersion
+    // The reminders library needs at least 37.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -49,4 +51,5 @@ flutter {
 
 dependencies {
     implementation("com.google.android.gms:play-services-auth:22.0.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

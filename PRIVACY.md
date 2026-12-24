@@ -1,7 +1,7 @@
 # Privacy policy
 
 Wallet Wise Money Manager
-Last updated 23 December 2026
+Last updated 24 December 2026
 
 ## In short
 
@@ -9,7 +9,7 @@ Everything you enter stays on your phone. We do not collect it, see it or sell i
 
 ## What the app stores
 
-The app stores what you type in: accounts, balances, transactions, budgets, categories, reports and settings. If you add your name or a picture of yourself, it stores those too. It keeps them in an encrypted database on your phone. The key is held in the phone's secure storage.
+The app stores what you type in: accounts, balances, transactions, budgets, savings goals, money lent or borrowed and with whom, categories, reports and settings. If you add your name or a picture of yourself, it stores those too. It keeps them in an encrypted database on your phone. The key is held in the phone's secure storage.
 
 The app never asks for full card numbers, bank passwords or PINs, and it does not connect to your bank.
 
@@ -17,9 +17,17 @@ The app never asks for full card numbers, bank passwords or PINs, and it does no
 
 If you turn on app lock, Android checks your fingerprint, face or screen lock. The app only learns whether the check passed.
 
+## Reminders
+
+If you turn on reminders, your phone makes them itself and shows them as notifications. They leave out amounts while app lock or Hide amounts is on.
+
+## Files you import
+
+The app reads only the file you pick, on your phone.
+
 ## When data leaves your phone
 
-Data leaves the app only when you turn on Google backup, or when you choose to share a backup, a report or a spreadsheet. When you share a file, you pick where it goes, and that service's own privacy policy then applies. Backups are encrypted with a password you choose. Reports and spreadsheets are not encrypted.
+Data leaves the app only when you turn on Google backup, or when you choose to share a backup, a report or an exported file. When you share a file, you pick where it goes, and that service's own privacy policy then applies. Backups are encrypted with a password you choose. Reports and exported files are not encrypted.
 
 ## Google backup
 
