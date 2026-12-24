@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The "Run workflow" button, which releases main to closed testing.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +25,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
+      - run: python3 tool/play_release_test.py
 
   build:
     runs-on: ubuntu-latest
@@ -145,6 +148,66 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Wallet Wise $version (build $GITHUB_RUN_NUMBER)" \
             --notes "On your Android phone, download **wallet-wise.apk** and open it to install or update. The .aab file is for Google Play."
+
+  # Decides whether this run releases the app on Google Play: when the version in
+  # pubspec.yaml changed on main, or when someone pressed "Run workflow" there.
+  version:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.check.outputs.name }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version() { sed -n 's/^version: \([0-9.]*\).*/\1/p'; }
+          new=$(version < pubspec.yaml)
+          old=$(git show "$BEFORE:pubspec.yaml" 2> /dev/null | version || true)
+          if [ "$EVENT" = workflow_dispatch ] || [ "$new" != "$old" ]; then release=true; else release=false; fi
+          echo "Before: ${old:-unknown}. Now: $new. Release: $release."
+          echo "name=$new" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  # Setup and use: docs/google-play-pipeline.md
+  closed-testing:
+    if: needs.version.outputs.release == 'true'
+    needs: [version, test, build, emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: closed-testing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+          path: out
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Add the SIGNING_KEYSTORE_BASE64 and SIGNING_PASSWORD repository secrets, then re-run this job."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          jarsigner -keystore "$key" -storepass:env PASSWORD out/wallet-wise.aab walletwise > /dev/null
+          jarsigner -verify out/wallet-wise.aab | grep -q 'jar verified'
+      - name: Release to closed testing
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK }}
+          VERSION: ${{ needs.version.outputs.name }}
+        run: python3 tool/play_release.py out/wallet-wise.aab android/play/release-notes.txt "$VERSION"
 
   # The browser preview at https://hasanawas.github.io/MoneyManager-/
   preview:
