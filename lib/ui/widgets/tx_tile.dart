@@ -40,6 +40,14 @@ class TxTile extends StatelessWidget {
       if (tx.kind == TxKind.loan) tx.amount < 0 ? 'Lent or paid' : 'Received',
       where,
     ].join(' · ');
+    // On an account's own page it's about that account, or else the one the
+    // money left. A debit card shows its bank account's.
+    final about = seenFrom == tx.toAccountId && seenFrom != null
+        ? to
+        : store.account(tx.accountId);
+    final after = store.showBalances && about != null
+        ? store.balanceAfter(tx, about.id)
+        : null;
 
     final incoming =
         tx.kind == TxKind.income ||
@@ -59,7 +67,7 @@ class TxTile extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
 
-    return ListTile(
+    final tile = ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       leading: IconBubble(switch (tx.kind) {
         TxKind.transfer => Icons.swap_horiz,
@@ -97,11 +105,41 @@ class TxTile extends StatelessWidget {
                 ),
               ],
             ),
+    );
+    return InkWell(
       onTap: () => switch (tx.kind) {
         TxKind.adjustment => _showAdjustment(context),
         TxKind.loan => open<void>(context, LoanDetail(tx.loanId!)),
         _ => open<void>(context, TransactionForm(existing: tx)),
       },
+      child: after == null
+          ? tile
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                tile,
+                // Under the whole row, where a long amount has room.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(70, 0, 14, 10),
+                  child: Text(
+                    [
+                      // A transfer names two accounts, so say which one this is.
+                      if (tx.kind == TxKind.transfer && seenFrom == null)
+                        '${about!.name}:',
+                      if (about!.isCredit && after < 0)
+                        'You owe ${moneyText(context, -after)}'
+                      else
+                        'Balance ${moneyText(context, after)}',
+                    ].join(' '),
+                    textAlign: TextAlign.end,
+                    style: context.text.bodySmall?.copyWith(
+                      color: context.shades.quiet,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 

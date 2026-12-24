@@ -1,6 +1,7 @@
-First version of Wallet Wise.
-- Track bank accounts, cards and cash in one place
-- Set budgets and repeating transactions
-- See your spending by category
-- Choose your own theme, categories and home screen
-- Works without internet
+- Make your own categories, and subcategories inside them. The ready-made ones you never used are gone.
+- See the balance after each activity
+- Activity by month, with what you earned and spent
+- Graphs and tips on the home page and in Reports
+- Savings goals, and money lent and borrowed
+- Reminders before payments are due
+- Import from Excel or CSV, and export PDF, Excel, Word or CSV your way

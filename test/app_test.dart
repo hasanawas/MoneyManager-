@@ -321,6 +321,37 @@ void main() {
     expect(find.textContaining('3,749.50'), findsWidgets);
   });
 
+  testWidgets('the balance after each activity can be hidden', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    final cash = store.balance(store.account('cash')!);
+    final note = find.text('Balance ${store.currency.format(cash)}');
+    expect(note, findsOneWidget);
+    store.setSetting('balance_after', '0');
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
+  });
+
+  testWidgets('a new category can be made with its own icon', (tester) async {
+    final store = newStore(bare: true)
+      ..setSetting('onboarded', '1')
+      ..saveAccount(bank);
+    await start(tester, store);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Category (optional)'));
+    await tester.pumpAndSettle();
+    await shoot(tester, '02-pick-empty');
+    await tester.tap(find.text('New category'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Boat');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Boat'), findsOneWidget);
+  });
+
   testWidgets('categories can be made and changed while adding', (
     tester,
   ) async {
@@ -333,10 +364,10 @@ void main() {
     await tester.tap(find.text('Category (optional)'));
     await tester.pumpAndSettle();
     await shoot(tester, '02-pick-category');
-    await tester.tap(find.byTooltip('Add a subcategory to Eating out'));
+    await tester.tap(find.byTooltip('Add a subcategory in Eating out'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Name, such as Lunch'),
+      find.widgetWithText(TextField, 'New subcategory in Eating out'),
       'Lunch out',
     );
     await tester.pumpAndSettle();
@@ -379,6 +410,63 @@ void main() {
     await shoot(tester, '02-subcategory-statistics');
     expect(find.text('Lunch out'), findsOneWidget);
     expect(find.text('No subcategory'), findsOneWidget);
+  });
+
+  testWidgets('subcategories are made inside their category', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Categories()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Family'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Family'));
+    await tester.pumpAndSettle();
+    for (final name in ['Father', 'Mother']) {
+      await tester.tap(find.text('Add subcategory'));
+      await tester.pumpAndSettle();
+      expect(find.text('New subcategory in Family'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+    }
+    String id(String name) =>
+        store.categories.singleWhere((c) => c.name == name).id;
+    expect(store.parents[id('Father')], 'family');
+    for (final (amount, category) in [
+      (500000, id('Father')),
+      (300000, id('Mother')),
+      (100000, 'family'),
+    ]) {
+      store.saveTransaction(
+        tx(TxKind.expense, amount, 'bank', d(2026, 12, 22), category: category),
+      );
+    }
+    await tester.pumpAndSettle();
+    for (final amount in [500000, 300000, 100000, 900000]) {
+      expect(find.text(store.currency.format(amount)), findsOneWidget);
+    }
+    await shoot(tester, '02-inside-family');
+    nav.pop();
+    await tester.pumpAndSettle();
+    nav.pop();
+    await tester.pumpAndSettle();
+
+    // Choosing one while adding goes through the category too.
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Category (optional)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Father, Mother'), findsOneWidget);
+    await tester.ensureVisible(find.text('Family'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Family'));
+    await tester.pumpAndSettle();
+    expect(find.text('Just Family'), findsOneWidget);
+    await shoot(tester, '02-pick-inside');
+    await tester.tap(find.text('Father'));
+    await tester.pumpAndSettle();
+    expect(find.text('Family: Father'), findsOneWidget);
   });
 
   testWidgets('statistics show each category and its transactions', (
@@ -488,6 +576,8 @@ void main() {
         .push(MaterialPageRoute<void>(builder: (_) => const Categories()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bills'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit category'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Pink'));
     await tester.pumpAndSettle();
@@ -847,6 +937,7 @@ void main() {
       ('account-form', AccountForm(existing: store.account('card'))),
       ('settings', const Settings()),
       ('categories', const Categories()),
+      ('category-page', const CategoryPage('groceries')),
       ('currency', ChangeCurrency(Currency.byCode('USD'))),
       ('home-parts', const CustomizeHome()),
       ('menu-bar', const CustomizeTabs()),

@@ -41,6 +41,7 @@ class MoneyStore extends ChangeNotifier {
       });
     }
     _load();
+    _dropReadyMade();
     postDueRecurring();
   }
 
@@ -69,6 +70,9 @@ class MoneyStore extends ChangeNotifier {
   List<GoalEntry> goalEntries = [];
   Map<String, String> _settings = {};
   Map<String, int> _balances = {};
+
+  /// The balance each transaction left, by its id and the account's.
+  Map<(String, String), int> _after = {};
 
   DateTime get today => dayOf(_clock());
 
@@ -119,6 +123,14 @@ class MoneyStore extends ChangeNotifier {
           _balances[t.accountId]! + t.effectOn(t.accountId);
       if (t.toAccountId case final to?) {
         _balances[to] = _balances[to]! + t.effectOn(to);
+      }
+    }
+    final running = {..._balances};
+    _after = {};
+    for (final t in transactions) {
+      for (final id in {t.accountId, ?t.toAccountId}) {
+        _after[(t.id, id)] = running[id]!;
+        running[id] = running[id]! - t.effectOn(id);
       }
     }
     final everyLoan = _db.all('loans').map(Loan.fromMap).toList();
@@ -186,12 +198,40 @@ class MoneyStore extends ChangeNotifier {
         !recurring.any((r) => r.template.categoryId == c.id),
   );
 
+  /// Takes away, once, the ready-made categories the person never used or
+  /// changed. Everyone makes their own now.
+  void _dropReadyMade() {
+    if (_settings['own_categories'] == '1') return;
+    final chosen = {
+      for (final r in reports) ...r.categories,
+      for (final e in exports) ...e.categories,
+    };
+    final gone = unusedCategories
+        .where(
+          (c) =>
+              Category.readyMade[c.id] == c.name &&
+              c.color == null &&
+              c.parentId == null &&
+              !chosen.contains(c.id),
+        )
+        .toList();
+    _change(() {
+      for (final c in gone) {
+        _db.remove('categories', c.id);
+      }
+      _db.put('settings', {'id': 'own_categories', 'value': '1'});
+    });
+  }
+
   Tx? transaction(String id) =>
       transactions.where((t) => t.id == id).firstOrNull;
 
   /// For a debit card, the balance of the account it spends from.
   int balance(Account a) =>
       _balances[a.isDebitCard ? a.linkedAccountId : a.id] ?? 0;
+
+  /// What [accountId] held right after [t]. Null if [t] never touched it.
+  int? balanceAfter(Tx t, String accountId) => _after[(t.id, accountId)];
 
   Iterable<Account> get activeAccounts => accounts.where((a) => !a.archived);
   Iterable<Account> get moneyAccounts =>
@@ -505,6 +545,7 @@ class MoneyStore extends ChangeNotifier {
   String get themeName => _settings['theme'] ?? 'system';
   bool get lockEnabled => _settings['lock'] == '1';
   bool get hideAmounts => _settings['hide'] == '1';
+  bool get showBalances => _settings['balance_after'] != '0';
   int get monthStart =>
       int.tryParse(_settings['month_start'] ?? '')?.clamp(1, 28) ?? 1;
   String get accentName => _settings['accent'] ?? '';
@@ -735,6 +776,7 @@ class MoneyStore extends ChangeNotifier {
       }
       if (lock) _db.put('settings', {'id': 'lock', 'value': '1'});
     });
+    _dropReadyMade();
     postDueRecurring();
   }
 

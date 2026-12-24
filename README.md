@@ -12,7 +12,8 @@ An Android app that shows all your money in one place: bank accounts, savings, c
 - Expenses, income, and transfers with fees
 - Credit cards: limit, statement, what is due and when
 - Debit cards that spend from their bank account, so nothing is counted twice
-- Your own categories and subcategories
+- Only your own categories and subcategories
+- The balance after each activity, if you want it
 - Activity a month at a time, with what you earned and spent
 - Graphs and short facts on the home page and in Reports
 - Budgets, savings goals, and transactions that repeat by themselves

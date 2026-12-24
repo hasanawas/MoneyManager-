@@ -149,7 +149,15 @@ class Settings extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.sell_outlined),
               title: const Text('Categories'),
+              subtitle: const Text('Make, change or delete your own'),
               onTap: () => open<void>(context, const Categories()),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.account_balance_outlined),
+              title: const Text('Balance after each activity'),
+              value: store.showBalances,
+              onChanged: (on) =>
+                  store.setSetting('balance_after', on ? '1' : '0'),
             ),
             ListTile(
               leading: const Icon(Icons.payments_outlined),

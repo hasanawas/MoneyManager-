@@ -266,6 +266,29 @@ class Category {
     parentId: m['parent_id'] as String?,
   );
 
+  /// What earlier versions of the app put there for everyone.
+  static const readyMade = {
+    'groceries': 'Groceries',
+    'eating-out': 'Eating out',
+    'transport': 'Transport',
+    'home': 'Rent & home',
+    'bills': 'Bills',
+    'phone': 'Phone & internet',
+    'health': 'Health',
+    'shopping': 'Shopping',
+    'fun': 'Entertainment',
+    'education': 'Education',
+    'family': 'Family',
+    'travel': 'Travel',
+    'giving': 'Gifts & giving',
+    'fees': 'Bank fees',
+    'salary': 'Salary',
+    'business': 'Business',
+    'interest': 'Interest',
+    'refund': 'Refunds',
+    'gift-in': 'Gifts',
+  };
+
   /// All a new person starts with. The rest they make themselves.
   static const defaults = [
     Category(id: otherExpense, name: 'Other', income: false, icon: 'other'),
