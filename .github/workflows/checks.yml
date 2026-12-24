@@ -48,11 +48,12 @@ jobs:
           mkdir out
           cp "$(find build/app/outputs -name 'app-release*.apk' | head -1)" out/wallet-wise.apk
           cp build/app/outputs/bundle/release/app-release.aab out/wallet-wise.aab
-      - name: Check that the app cannot go online
+      - name: Check that the app asks for no other permissions
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt2" dump permissions out/wallet-wise.apk | tee permissions.txt
-          if grep -q android.permission.INTERNET permissions.txt; then exit 1; fi
+          # Internet is only for the optional Google backup.
+          if grep uses-permission permissions.txt | grep -vE "'(android\.permission\.(INTERNET|USE_BIOMETRIC|USE_FINGERPRINT|RECEIVE_BOOT_COMPLETED|POST_NOTIFICATIONS|VIBRATE)|com\.hasanawas\.walletwise\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned

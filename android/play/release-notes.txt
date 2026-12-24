@@ -1,6 +1,6 @@
-First version of Wallet Wise.
-- Track bank accounts, cards and cash in one place
-- Set budgets and repeating transactions
-- See your spending by category
-- Choose your own theme, categories and home screen
-- Works without internet
+- Optional Google backup: keep password-locked copies in your own Google Drive and restore them on a new phone. It's off until you turn it on
+- Export PDF, Excel, Word or CSV files laid out your way, and import transactions
+- Reminders before payments are due
+- Savings goals, and money you lent or borrowed
+- Your own categories and subcategories, and new graphs
+- Still works without internet

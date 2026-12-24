@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/dates.dart';
 import '../../data/backup.dart';
+import '../../data/google_backup.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -60,10 +61,7 @@ Future<void> shareReport(
 
 Future<void> makeBackup(BuildContext context) async {
   final store = Money.read(context);
-  final password = await showDialog<String>(
-    context: context,
-    builder: (_) => const _PasswordDialog(creating: true),
-  );
+  final password = await askBackupPassword(context, creating: true);
   if (password == null || !context.mounted) return;
   try {
     final bytes = await busy(
@@ -96,46 +94,62 @@ Future<void> restoreBackup(BuildContext context) async {
     return;
   }
   if (!context.mounted) return;
-  if (store.accounts.isNotEmpty) {
+  await restoreWith(context, (password) async {
+    store
+      ..import(await openBackup(bytes, password))
+      ..setSetting('onboarded', '1');
+  });
+}
+
+/// Asks before replacing anything, then for the password. True once restored.
+Future<bool> restoreWith(
+  BuildContext context,
+  Future<void> Function(String password) restore,
+) async {
+  if (Money.read(context).accounts.isNotEmpty) {
     final go = await confirm(
       context,
       title: 'Replace what’s here?',
       body: 'Everything in the app now is replaced by the backup. You can’t undo this.',
       action: 'Replace',
     );
-    if (!go || !context.mounted) return;
+    if (!go || !context.mounted) return false;
   }
-  final password = await showDialog<String>(
-    context: context,
-    builder: (_) => const _PasswordDialog(creating: false),
-  );
-  if (password == null || !context.mounted) return;
+  final password = await askBackupPassword(context, creating: false);
+  if (password == null || !context.mounted) return false;
+  String message;
+  var done = false;
   try {
-    final data = await busy(
-      context,
-      'Opening your backup',
-      () => openBackup(bytes, password),
-    );
-    store
-      ..import(data)
-      ..setSetting('onboarded', '1');
-    if (context.mounted) notify(context, 'Backup restored');
+    await busy(context, 'Opening your backup', () => restore(password));
+    done = true;
+    message = 'Backup restored';
   } on WrongPassword {
-    if (context.mounted) {
-      notify(
-        context,
-        'That password doesn’t open this backup. Nothing was changed.',
-      );
-    }
+    message = 'That password doesn’t open this backup. Nothing was changed.';
+  } on GoogleProblem catch (problem) {
+    message = googleMessage(problem);
   } catch (_) {
-    if (context.mounted) {
-      notify(
-        context,
-        'That isn’t a backup this app can read. Nothing was changed.',
-      );
-    }
+    message = 'That isn’t a backup this app can read. Nothing was changed.';
   }
+  if (context.mounted) notify(context, message);
+  return done;
 }
+
+String googleMessage(GoogleProblem problem) => switch (problem) {
+  GoogleProblem.notAllowed =>
+    'Google backup needs your permission. Nothing was changed.',
+  GoogleProblem.offline => 'We couldn’t reach Google. Check your internet.',
+  GoogleProblem.unavailable =>
+    'Google didn’t accept that. Check that your Google storage isn’t full, '
+        'then try again.',
+};
+
+Future<String?> askBackupPassword(
+  BuildContext context, {
+  required bool creating,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _PasswordDialog(creating: creating),
+);
 
 Future<T> busy<T>(
   BuildContext context,
