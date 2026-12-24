@@ -1,4 +1,4 @@
-- Make your own categories and subcategories. The ready-made ones you never used are gone.
+- Make your own categories, and subcategories inside them. The ready-made ones you never used are gone.
 - See the balance after each activity
 - Activity by month, with what you earned and spent
 - Graphs and tips on the home page and in Reports

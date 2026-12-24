@@ -52,12 +52,12 @@ class _CategoryPickerState extends State<_CategoryPicker> {
     Navigator.pop(context, id);
   }
 
-  void _goInside(Category? c) {
+  void _goInside(Category? c, {bool typing = false}) {
     setState(() {
       _inside = c;
       _text.clear();
     });
-    if (c != null) _focus.requestFocus();
+    if (typing) _focus.requestFocus();
   }
 
   @override
@@ -68,7 +68,10 @@ class _CategoryPickerState extends State<_CategoryPicker> {
     final mine = store.categories.where((c) => c.income == widget.income);
     final options = [
       for (final c in mine)
-        if ((_inside == null || c.parentId == _inside!.id) &&
+        // Parts are found inside their category, or by searching.
+        if ((_inside == null
+                ? c.parentId == null || query.isNotEmpty
+                : c.parentId == _inside!.id) &&
             store.categoryName(c.id).toLowerCase().contains(query))
           c,
     ];
@@ -77,27 +80,35 @@ class _CategoryPickerState extends State<_CategoryPicker> {
     );
 
     Widget tile(Category c) {
-      // Alone in a search, a subcategory needs its category's name.
-      final nested = c.parentId != null && query.isEmpty && _inside == null;
+      final parts = store.partsOf(c.id);
+      // Straight inside, unless there's nothing there to choose from.
+      final opens = _inside == null && parts.isNotEmpty;
       return ListTile(
-        contentPadding: EdgeInsets.only(left: nested ? 32 : 0),
-        leading: IconBubble(
-          categoryIcon(c),
-          size: nested ? 34 : 42,
-          color: categoryColor(context, c),
-        ),
-        title: Text(nested ? c.name : store.categoryName(c.id)),
+        contentPadding: EdgeInsets.zero,
+        leading: IconBubble(categoryIcon(c), color: categoryColor(context, c)),
+        title: Text(_inside == null ? store.categoryName(c.id) : c.name),
         subtitle: c.isFallback
             ? const Text('For anything without a category')
-            : null,
-        trailing: c.parentId == null && !c.isFallback
-            ? IconButton(
-                tooltip: 'Add a subcategory to ${c.name}',
-                icon: const Icon(Icons.add),
-                onPressed: () => _goInside(c),
+            : opens
+            ? Text(
+                parts.map((p) => p.name).join(', '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               )
             : null,
-        onTap: () => Navigator.pop(context, c.id),
+        trailing: opens
+            ? const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.chevron_right),
+              )
+            : c.parentId == null && !c.isFallback
+            ? IconButton(
+                tooltip: 'Add a subcategory in ${c.name}',
+                icon: const Icon(Icons.add),
+                onPressed: () => _goInside(c, typing: true),
+              )
+            : null,
+        onTap: () => opens ? _goInside(c) : Navigator.pop(context, c.id),
       );
     }
 
@@ -126,9 +137,7 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                     ),
                   Expanded(
                     child: Text(
-                      _inside == null
-                          ? 'Category'
-                          : 'Subcategory of ${_inside!.name}',
+                      _inside == null ? 'Category' : _inside!.name,
                       style: context.text.titleLarge,
                     ),
                   ),
@@ -148,7 +157,7 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                 decoration: InputDecoration(
                   labelText: _inside == null
                       ? 'Type your own, or search'
-                      : 'Name, such as Lunch',
+                      : 'New subcategory in ${_inside!.name}',
                   counterText: '',
                 ),
                 onChanged: (_) => setState(() {}),
@@ -187,7 +196,7 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const IconBubble(Icons.add),
-                        title: const Text('New category or subcategory'),
+                        title: const Text('New category'),
                         subtitle: const Text('Choose its name, icon and color'),
                         onTap: () async {
                           final id = await editCategory(
@@ -198,6 +207,16 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                             Navigator.pop(context, id);
                           }
                         },
+                      ),
+                    if (query.isEmpty && _inside != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: IconBubble(
+                          categoryIcon(_inside!),
+                          color: categoryColor(context, _inside!),
+                        ),
+                        title: Text('Just ${_inside!.name}'),
+                        onTap: () => Navigator.pop(context, _inside!.id),
                       ),
                     for (final c in options) tile(c),
                   ],
