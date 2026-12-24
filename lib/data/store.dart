@@ -57,6 +57,16 @@ class MoneyStore extends ChangeNotifier {
   List<Tx> transactions = [];
   Map<String, int> budgets = {};
   List<Recurring> recurring = [];
+
+  /// Open ones first, then by the day they're due.
+  List<Loan> loans = [];
+  Map<String, int> _loanBalances = {};
+
+  /// Oldest first.
+  List<Goal> goals = [];
+
+  /// Newest first.
+  List<GoalEntry> goalEntries = [];
   Map<String, String> _settings = {};
   Map<String, int> _balances = {};
 
@@ -111,6 +121,27 @@ class MoneyStore extends ChangeNotifier {
         _balances[to] = _balances[to]! + t.effectOn(to);
       }
     }
+    final everyLoan = _db.all('loans').map(Loan.fromMap).toList();
+    _loanBalances = {for (final l in everyLoan) l.id: l.opening};
+    for (final t in transactions) {
+      if (t.loanId case final id?) {
+        _loanBalances[id] = _loanBalances[id]! - t.amount;
+      }
+    }
+    final never = DateTime(9999);
+    loans = everyLoan
+      ..sort((a, b) {
+        if (isOpen(a) != isOpen(b)) return isOpen(a) ? -1 : 1;
+        final byDue = (a.due ?? never).compareTo(b.due ?? never);
+        return byDue != 0 ? byDue : b.createdAt.compareTo(a.createdAt);
+      });
+    goals = _db.all('goals').map(Goal.fromMap).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    goalEntries = _db.all('goal_entries').map(GoalEntry.fromMap).toList()
+      ..sort((a, b) {
+        final byDate = b.date.compareTo(a.date);
+        return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+      });
   }
 
   void _change(void Function() work) {
@@ -167,14 +198,41 @@ class MoneyStore extends ChangeNotifier {
       activeAccounts.where((a) => a.holdsMoney);
   Iterable<Account> get creditCards => activeAccounts.where((a) => a.isCredit);
 
-  int get totalHave => _total(positive: true);
-  int get totalOwe => -_total(positive: false);
+  /// Money others owe the person counts as theirs, and what they borrowed as
+  /// a debt. Without that, lending would look like losing money.
+  int get totalHave => _total(positive: true) + owedToYou;
+  int get totalOwe => youBorrowed - _total(positive: false);
   int get netPosition => totalHave - totalOwe;
 
   int _total({required bool positive}) => moneyAccounts
       .map(balance)
       .where((b) => positive ? b > 0 : b < 0)
       .fold(0, (a, b) => a + b);
+
+  /// What's still open on [l]: positive when they owe the person.
+  int loanBalance(Loan l) => l.settled ? 0 : _loanBalances[l.id] ?? 0;
+  bool isOpen(Loan l) => loanBalance(l) != 0;
+  Loan? loan(String? id) => loans.where((l) => l.id == id).firstOrNull;
+
+  int get owedToYou =>
+      loans.map(loanBalance).where((b) => b > 0).fold(0, (a, b) => a + b);
+  int get youBorrowed =>
+      -loans.map(loanBalance).where((b) => b < 0).fold(0, (a, b) => a + b);
+
+  Goal? goal(String id) => goals.where((g) => g.id == id).firstOrNull;
+  Iterable<GoalEntry> entriesOf(String goalId) =>
+      goalEntries.where((e) => e.goalId == goalId);
+  int savedFor(String goalId) =>
+      entriesOf(goalId).fold(0, (sum, e) => sum + e.amount);
+
+  /// What to put aside each month to have it all in time. Null without a date,
+  /// or once there's nothing left to save or no time left.
+  int? monthlyFor(Goal g) {
+    final left = g.target - savedFor(g.id);
+    if (g.due == null || left <= 0 || !g.due!.isAfter(today)) return null;
+    final months = (g.due!.year - today.year) * 12 + g.due!.month - today.month;
+    return (left / max(1, months)).ceil();
+  }
 
   CardStatus statusOf(Account card) => cardStatus(card, transactions, today);
 
@@ -186,7 +244,7 @@ class MoneyStore extends ChangeNotifier {
   /// The account used last, to save a tap on the next entry.
   Account? get lastUsedAccount {
     for (final t in transactions) {
-      if (t.kind == TxKind.adjustment) continue;
+      if (t.kind == TxKind.adjustment || t.kind == TxKind.loan) continue;
       final a = account(t.cardId ?? t.accountId);
       if (a != null && !a.archived) return a;
     }
@@ -267,6 +325,82 @@ class MoneyStore extends ChangeNotifier {
         createdAt: _clock().millisecondsSinceEpoch,
       ),
     );
+  }
+
+  /// [first] is the money that changed hands when it was made, if an account
+  /// shows it.
+  void saveLoan(Loan l, {Tx? first}) => _change(() {
+    _db.put('loans', l.toMap());
+    for (final t in transactions.where((t) => t.loanId == l.id)) {
+      _db.put('transactions', {...t.toMap(), 'payee': l.name});
+    }
+    if (first != null) _db.put('transactions', first.toMap());
+  });
+
+  /// Its payments go too, so accounts return to what they'd be without it.
+  void deleteLoan(String id) => _change(() {
+    for (final t in transactions.where((t) => t.loanId == id)) {
+      _db.remove('transactions', t.id);
+    }
+    _db.remove('loans', id);
+  });
+
+  void saveGoal(Goal g) => _change(() => _db.put('goals', g.toMap()));
+
+  void deleteGoal(String id) => _change(() {
+    for (final e in entriesOf(id).toList()) {
+      _db.remove('goal_entries', e.id);
+    }
+    _db.remove('goals', id);
+  });
+
+  /// [amount] is negative when money is taken out.
+  void addToGoal(String goalId, int amount) => _change(
+    () => _db.put(
+      'goal_entries',
+      GoalEntry(
+        id: newId(),
+        goalId: goalId,
+        amount: amount,
+        date: today,
+        createdAt: _clock().millisecondsSinceEpoch,
+      ).toMap(),
+    ),
+  );
+
+  void saveGoalEntry(GoalEntry e) =>
+      _change(() => _db.put('goal_entries', e.toMap()));
+  void deleteGoalEntry(String id) =>
+      _change(() => _db.remove('goal_entries', id));
+
+  /// Adds many at once, with the categories they need.
+  void addAll(List<Tx> txs, List<Category> newCategories) => _change(() {
+    for (final c in newCategories) {
+      _db.put('categories', c.toMap());
+    }
+    for (final t in txs) {
+      _db.put('transactions', t.toMap());
+    }
+  });
+
+  /// Takes back what [addAll] added. A category used since then stays.
+  void removeAll(List<Tx> txs, List<Category> newCategories) {
+    final ids = {for (final t in txs) t.id};
+    final used = {
+      for (final t in transactions)
+        if (!ids.contains(t.id)) t.categoryId,
+      for (final r in recurring) r.template.categoryId,
+      ...budgets.keys,
+      ...parents.values,
+    };
+    _change(() {
+      for (final id in ids) {
+        _db.remove('transactions', id);
+      }
+      for (final c in newCategories) {
+        if (!used.contains(c.id)) _db.remove('categories', c.id);
+      }
+    });
   }
 
   void saveCategory(Category c) =>
@@ -363,6 +497,8 @@ class MoneyStore extends ChangeNotifier {
   }
 
   // Settings
+
+  String? setting(String id) => _settings[id];
 
   bool get onboarded => _settings['onboarded'] == '1';
   Currency get currency => Currency.byCode(_settings['currency'] ?? 'LKR');
@@ -515,6 +651,20 @@ class MoneyStore extends ChangeNotifier {
           r.copyWith(template: t.worth(convertTx(t))).toMap(),
         );
       }
+      for (final l in loans) {
+        final paid = converted
+            .where((t) => t.loanId == l.id)
+            .fold(0, (sum, t) => sum + t.amount);
+        // Like an opening balance, it takes up the rounding.
+        final open = convert(_loanBalances[l.id]!);
+        _db.put('loans', l.copyWith(opening: open + paid).toMap());
+      }
+      for (final g in goals) {
+        _db.put('goals', g.worth(max(1, convert(g.target))).toMap());
+      }
+      for (final e in goalEntries) {
+        _db.put('goal_entries', e.worth(convert(e.amount)).toMap());
+      }
       _db.put('settings', {'id': 'currency', 'value': to.code});
     });
   }
@@ -536,9 +686,15 @@ class MoneyStore extends ChangeNotifier {
     if (data['format'] != 1) {
       throw const FormatException('Made by a newer version of the app');
     }
-    List<Map<String, Object?>> rows(String table) => (data[table] as List)
-        .map((r) => (r as Map).cast<String, Object?>())
-        .toList();
+    // Backups made before there were loans and goals leave those out.
+    const newer = {'loans', 'goals', 'goal_entries'};
+    List<Map<String, Object?>> rows(String table) =>
+        (data[table] as List? ??
+                (newer.contains(table)
+                    ? const []
+                    : throw FormatException('No $table')))
+            .map((r) => (r as Map).cast<String, Object?>())
+            .toList();
 
     // Reading every row first rejects anything malformed. Writing the models
     // back, not the raw rows, keeps unknown column names out of the SQL.
@@ -548,6 +704,11 @@ class MoneyStore extends ChangeNotifier {
       ],
       'categories': [
         for (final r in rows('categories')) Category.fromMap(r).toMap(),
+      ],
+      'loans': [for (final r in rows('loans')) Loan.fromMap(r).toMap()],
+      'goals': [for (final r in rows('goals')) Goal.fromMap(r).toMap()],
+      'goal_entries': [
+        for (final r in rows('goal_entries')) GoalEntry.fromMap(r).toMap(),
       ],
       'transactions': [
         for (final r in rows('transactions')) Tx.fromMap(r).toMap(),

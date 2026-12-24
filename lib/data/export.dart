@@ -328,7 +328,11 @@ ExportData buildExport(MoneyStore store, ExportSpec spec) {
         final id = store.parents[t.categoryId] ?? t.categoryId;
         final name =
             store.category(id)?.name ??
-            (t.kind == TxKind.transfer ? 'Transfers' : 'Balance updates');
+            switch (t.kind) {
+              TxKind.transfer => 'Transfers',
+              TxKind.loan => t.kind.label,
+              _ => 'Balance updates',
+            };
         // "Other" exists for both spending and income.
         final key = '$name\u0000${id ?? t.kind.name}';
         return (

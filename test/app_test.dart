@@ -14,6 +14,7 @@ import 'package:wallet_wise/data/export.dart';
 import 'package:wallet_wise/data/models.dart';
 import 'package:wallet_wise/data/store.dart';
 import 'package:wallet_wise/data/phone_lock.dart';
+import 'package:wallet_wise/data/reminders.dart';
 import 'package:wallet_wise/ui/screens/account_detail.dart';
 import 'package:wallet_wise/ui/screens/account_form.dart';
 import 'package:wallet_wise/ui/screens/activity.dart';
@@ -22,9 +23,13 @@ import 'package:wallet_wise/ui/screens/categories.dart';
 import 'package:wallet_wise/ui/screens/change_currency.dart';
 import 'package:wallet_wise/ui/screens/customize_home.dart';
 import 'package:wallet_wise/ui/screens/exports.dart';
+import 'package:wallet_wise/ui/screens/goals.dart';
+import 'package:wallet_wise/ui/screens/import_page.dart';
 import 'package:wallet_wise/ui/screens/insights.dart';
+import 'package:wallet_wise/ui/screens/loans.dart';
 import 'package:wallet_wise/ui/screens/privacy.dart';
 import 'package:wallet_wise/ui/screens/profile.dart';
+import 'package:wallet_wise/ui/screens/reminders.dart';
 import 'package:wallet_wise/ui/screens/report_form.dart';
 import 'package:wallet_wise/ui/screens/reports.dart';
 import 'package:wallet_wise/ui/screens/settings.dart';
@@ -190,7 +195,50 @@ MoneyStore sampleStore() {
     )
     ..setBudget('groceries', 2500000)
     ..setBudget('eating-out', 900000)
-    ..setBudget('transport', 1500000);
+    ..setBudget('transport', 1500000)
+    ..setSetting('reminders', const ReminderChoice(on: true).toJson())
+    ..saveLoan(
+      Loan(
+        id: 'nimal',
+        name: 'Nimal',
+        lent: true,
+        opening: 1500000,
+        createdAt: 1,
+        due: d(2026, 12, 30),
+        note: 'For the bike repair',
+      ),
+    )
+    ..saveLoan(
+      const Loan(
+        id: 'sis',
+        name: 'My sister',
+        lent: false,
+        opening: -4000000,
+        createdAt: 2,
+      ),
+    )
+    ..saveTransaction(
+      Tx(
+        id: 'nimal-1',
+        kind: TxKind.loan,
+        amount: 500000,
+        accountId: 'bank',
+        date: d(2026, 12, 18),
+        payee: 'Nimal',
+        createdAt: 1,
+        loanId: 'nimal',
+      ),
+    )
+    ..saveGoal(
+      Goal(
+        id: 'laptop',
+        name: 'New laptop',
+        target: 35000000,
+        createdAt: 1,
+        due: d(2027, 6, 1),
+      ),
+    )
+    ..addToGoal('laptop', 12000000);
   return s;
 }
 
@@ -680,6 +728,68 @@ void main() {
     expect(find.text('Wallet Wise is locked'), findsNothing);
   });
 
+  const statement = [
+    ['Date', 'Description', 'Debit', 'Credit', 'Category'],
+    ['01/12/2026', 'Rent', '65,000.00', '', 'Rent & home'],
+    ['02/12/2026', 'Rent', '65,000.00', '', 'Rent & home'],
+    ['20/12/2026', 'Tea shop', '450.00', '', 'Snacks'],
+    ['21/12/2026', 'Refund', '', '1,200.00', ''],
+    ['Total', '', '130,450.00', '1,200.00', ''],
+  ];
+
+  testWidgets('lend money and get a part back', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final before = store.balance(store.account('cash')!);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Loans()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '1000');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Kamal');
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Add'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(store.balance(store.account('cash')!), before - 100000);
+    await tester.tap(find.text('Kamal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('They paid me'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '400');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kamal owes you'), findsOneWidget);
+    expect(find.text('Rs\u00A0600.00'), findsOneWidget);
+  });
+
+  testWidgets('import leaves out what is already there, and can be undone', (
+    tester,
+  ) async {
+    final store = sampleStore();
+    await start(tester, store);
+    final count = store.transactions.length;
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImportPage(statement, account: store.account('bank')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add 3'));
+    await tester.pumpAndSettle();
+    expect(store.transactions, hasLength(count + 3));
+    expect(store.categories.any((c) => c.name == 'Snacks'), isTrue);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.transactions, hasLength(count));
+    expect(store.categories.any((c) => c.name == 'Snacks'), isFalse);
+  });
+
   Future<void> tour(
     WidgetTester tester,
     MoneyStore store,
@@ -696,6 +806,11 @@ void main() {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       await shoot(tester, '$prefix-${tab.toLowerCase()}');
+      if (tab == 'Plan') {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$prefix-plan2');
+      }
       if (tab == 'Reports') {
         for (var i = 2; i < 6; i++) {
           await tester.drag(
@@ -738,10 +853,23 @@ void main() {
       ('profile', const Profile()),
       ('themes', const Themes()),
       ('privacy', const PrivacyPolicy()),
+      ('loans', const Loans()),
+      ('loan', const LoanDetail('nimal')),
+      ('loan-form', const LoanForm()),
+      ('loan-payment', const LoanPayment('nimal', moneyIn: true, amount: 5)),
+      ('goal', const GoalDetail('laptop')),
+      ('goal-form', const GoalForm()),
+      ('reminders', const RemindersPage()),
+      ('import', const ImportPage(statement)),
     ]) {
       nav.push(MaterialPageRoute<void>(builder: (_) => screen));
       await tester.pumpAndSettle();
       await shoot(tester, '$prefix-$name');
+      if (name == 'import' || name == 'reminders') {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$prefix-${name}2');
+      }
       nav.pop();
       await tester.pumpAndSettle();
     }

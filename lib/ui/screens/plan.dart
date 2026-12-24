@@ -6,8 +6,11 @@ import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'goals.dart';
+import 'loans.dart';
+import 'reminders.dart';
 
-/// Budgets, and transactions that repeat.
+/// Budgets, savings goals, loans, and transactions that repeat.
 class Plan extends StatelessWidget {
   const Plan({super.key});
 
@@ -47,6 +50,46 @@ class Plan extends StatelessWidget {
               BudgetPanel(c, store.spentOn(c.id), store.budgets[c.id]!),
               const SizedBox(height: 12),
             ],
+          SectionTitle(
+            'Savings goals',
+            action: store.goals.isEmpty ? null : 'Add',
+            onAction: () => open<void>(context, const GoalForm()),
+          ),
+          if (store.goals.isEmpty)
+            Panel(
+              child: EmptyState(
+                icon: Icons.flag_outlined,
+                title: 'Save for something',
+                body:
+                    'Name it, set the amount, and see how much to put aside each '
+                    'month.',
+                action: 'Set a goal',
+                onAction: () => open<void>(context, const GoalForm()),
+              ),
+            )
+          else
+            for (final g in store.goals) ...[
+              GoalPanel(g),
+              const SizedBox(height: 12),
+            ],
+          SectionTitle(
+            'Lent and borrowed',
+            action: store.loans.isEmpty ? null : 'Add',
+            onAction: () => open<void>(context, const LoanForm()),
+          ),
+          if (store.loans.isEmpty)
+            Panel(
+              child: EmptyState(
+                icon: Icons.handshake_outlined,
+                title: 'Remember who owes whom',
+                body:
+                    'Note money you lent or borrowed, and each part paid back.',
+                action: 'Add one',
+                onAction: () => open<void>(context, const LoanForm()),
+              ),
+            )
+          else
+            const LoanSummary(),
           const SectionTitle('Repeating'),
           if (store.recurring.isEmpty)
             const Panel(
@@ -120,7 +163,9 @@ Future<void> _editBudget(BuildContext context, Category c) async {
     initial: current,
     allowZero: current != null,
   );
-  if (amount != null) store.setBudget(c.id, amount);
+  if (amount == null) return;
+  store.setBudget(c.id, amount);
+  if (amount > 0 && context.mounted) await offerReminders(context);
 }
 
 class BudgetPanel extends StatelessWidget {

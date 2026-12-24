@@ -8,6 +8,7 @@ import '../widgets/fields.dart';
 import '../widgets/tx_tile.dart';
 import 'account_form.dart';
 import 'accounts.dart';
+import 'import_page.dart';
 import 'overview.dart' show dueText;
 import 'transaction_form.dart';
 
@@ -37,6 +38,11 @@ class AccountDetail extends StatelessWidget {
           PopupMenuButton<VoidCallback>(
             onSelected: (run) => run(),
             itemBuilder: (_) => [
+              if (!a.archived)
+                PopupMenuItem(
+                  value: () => importFile(context, account: a),
+                  child: const Text('Import transactions'),
+                ),
               PopupMenuItem(
                 value: () => _setArchived(context, a, !a.archived),
                 child: Text(a.archived ? 'Bring back' : 'Archive'),

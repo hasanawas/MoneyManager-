@@ -107,6 +107,7 @@ class _ActivityState extends State<Activity> {
                   (TxKind.expense, 'Expenses'),
                   (TxKind.income, 'Income'),
                   (TxKind.transfer, 'Transfers'),
+                  (TxKind.loan, 'Lent and borrowed'),
                   (TxKind.adjustment, 'Balance updates'),
                 ])
                   FilterChip(

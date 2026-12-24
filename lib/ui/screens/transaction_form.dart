@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/category_picker.dart';
 import '../widgets/tx_tile.dart';
+import 'reminders.dart';
 
 class TransactionForm extends StatefulWidget {
   const TransactionForm({
@@ -104,7 +105,7 @@ class _TransactionFormState extends State<TransactionForm> {
   bool get _sameAccount =>
       _kind == TxKind.transfer && _to != null && _from?.id == _to?.id;
 
-  void _save() {
+  Future<void> _save() async {
     setState(() => _tried = true);
     final transfer = _kind == TxKind.transfer;
     final valid = _form.currentState!.validate();
@@ -143,6 +144,10 @@ class _TransactionFormState extends State<TransactionForm> {
       fee: transfer ? store.currency.parse(_fee.text) ?? 0 : 0,
       repeat: _repeat,
     );
+    if (_repeat != null && _kind != TxKind.income) {
+      await offerReminders(context);
+      if (!mounted) return;
+    }
     Navigator.pop(context);
     notify(context, widget.existing == null ? '${_kind.label} added' : 'Saved');
   }

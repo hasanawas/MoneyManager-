@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/dates.dart';
 import '../../data/phone_lock.dart';
+import '../../data/reminders.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
@@ -10,8 +11,10 @@ import 'categories.dart';
 import 'change_currency.dart';
 import 'customize_home.dart';
 import 'exports.dart';
+import 'import_page.dart';
 import 'privacy.dart';
 import 'profile.dart';
+import 'reminders.dart';
 import 'themes.dart';
 import 'welcome.dart' show pickCurrency;
 
@@ -91,9 +94,25 @@ class Settings extends StatelessWidget {
               ),
               onTap: () => open<void>(context, const Exports()),
             ),
+            ListTile(
+              leading: const Icon(Icons.file_open_outlined),
+              title: const Text('Import transactions'),
+              subtitle: const Text('From an Excel or CSV file'),
+              onTap: () => importFile(context),
+            ),
           ]),
           const SectionTitle('Make it yours'),
           group([
+            ListTile(
+              leading: const Icon(Icons.notifications_outlined),
+              title: const Text('Reminders'),
+              subtitle: Text(
+                reminderChoice(store)?.on ?? false
+                    ? 'On'
+                    : 'Know before a payment is due',
+              ),
+              onTap: () => open<void>(context, const RemindersPage()),
+            ),
             ListTile(
               leading: const Icon(Icons.palette_outlined),
               title: const Text('Theme'),

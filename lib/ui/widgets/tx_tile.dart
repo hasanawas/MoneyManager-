@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../data/models.dart';
+import '../screens/loans.dart';
 import '../screens/transaction_form.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -26,7 +27,7 @@ class TxTile extends StatelessWidget {
     final title = switch (tx.kind) {
       _ when tx.payee.isNotEmpty => tx.payee,
       TxKind.transfer => to?.isCredit ?? false ? 'Card payment' : 'Transfer',
-      TxKind.adjustment => 'Balance update',
+      TxKind.adjustment || TxKind.loan => tx.kind.label,
       _ => category?.name ?? 'Other',
     };
     final where = tx.kind == TxKind.transfer
@@ -36,6 +37,7 @@ class TxTile extends StatelessWidget {
       if (showDate) friendlyDay(tx.date, store.today),
       if (tx.payee.isNotEmpty && category != null)
         store.categoryName(category.id),
+      if (tx.kind == TxKind.loan) tx.amount < 0 ? 'Lent or paid' : 'Received',
       where,
     ].join(' · ');
 
@@ -45,12 +47,13 @@ class TxTile extends StatelessWidget {
             seenFrom != null &&
             seenFrom == tx.toAccountId);
     final shown = switch (tx.kind) {
-      TxKind.adjustment => tx.amount,
+      TxKind.adjustment || TxKind.loan => tx.amount,
       TxKind.transfer when seenFrom == null => tx.amount,
       _ => incoming ? tx.amount : -tx.amount,
     };
 
-    final plus = incoming || tx.kind == TxKind.adjustment;
+    final signed = tx.kind == TxKind.adjustment || tx.kind == TxKind.loan;
+    final plus = incoming || signed;
     final style = context.text.titleSmall?.copyWith(
       color: incoming ? context.shades.positive : context.shades.ink,
       fontWeight: FontWeight.w600,
@@ -61,6 +64,7 @@ class TxTile extends StatelessWidget {
       leading: IconBubble(switch (tx.kind) {
         TxKind.transfer => Icons.swap_horiz,
         TxKind.adjustment => Icons.tune,
+        TxKind.loan => Icons.handshake_outlined,
         _ => categoryIcon(category),
       }, color: categoryColor(context, category)),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -93,9 +97,11 @@ class TxTile extends StatelessWidget {
                 ),
               ],
             ),
-      onTap: () => tx.kind == TxKind.adjustment
-          ? _showAdjustment(context)
-          : open(context, TransactionForm(existing: tx)),
+      onTap: () => switch (tx.kind) {
+        TxKind.adjustment => _showAdjustment(context),
+        TxKind.loan => open<void>(context, LoanDetail(tx.loanId!)),
+        _ => open<void>(context, TransactionForm(existing: tx)),
+      },
     );
   }
 

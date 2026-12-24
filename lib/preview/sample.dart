@@ -189,5 +189,25 @@ void addSampleData(MoneyStore store) {
   store
     ..setBudget('groceries', 2500000)
     ..setBudget('eating-out', 800000)
-    ..setBudget('transport', 1500000);
+    ..setBudget('transport', 1500000)
+    ..saveGoal(
+      Goal(
+        id: 'laptop',
+        name: 'New laptop',
+        target: 35000000,
+        createdAt: 1,
+        due: DateTime(today.year, today.month + 6),
+      ),
+    )
+    ..addToGoal('laptop', 12000000)
+    ..saveLoan(
+      Loan(
+        id: 'nimal',
+        name: 'Nimal',
+        lent: true,
+        opening: 1500000,
+        createdAt: 1,
+        due: DateTime(today.year, today.month, today.day + 7),
+      ),
+    );
 }

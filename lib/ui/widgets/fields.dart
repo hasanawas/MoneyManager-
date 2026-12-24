@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../data/models.dart';
 import '../theme.dart';
@@ -251,5 +252,49 @@ Future<int?> askAmount(
         ),
       );
     },
+  );
+}
+
+/// A day still to come, which can be left out.
+class DueField extends StatelessWidget {
+  const DueField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: PickerField(
+          label: label,
+          value: value == null ? null : longDay(value!),
+          icon: Icons.calendar_today_outlined,
+          onTap: () async {
+            final today = Money.read(context).today;
+            final from = value?.isBefore(today) ?? false ? value! : today;
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: value ?? addDays(today, 30),
+              firstDate: from,
+              lastDate: DateTime(today.year + 50),
+            );
+            if (picked != null) onChanged(dayOf(picked));
+          },
+        ),
+      ),
+      if (value != null)
+        IconButton(
+          tooltip: 'Clear date',
+          icon: const Icon(Icons.close),
+          onPressed: () => onChanged(null),
+        ),
+    ],
   );
 }

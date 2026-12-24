@@ -105,7 +105,10 @@ enum TxKind {
   transfer('Transfer'),
 
   /// Corrects a balance to match the bank. Never counts as income or spending.
-  adjustment('Balance update');
+  adjustment('Balance update'),
+
+  /// Money lent, borrowed or paid back. Never counts as income or spending.
+  loan('Lent or borrowed');
 
   const TxKind(this.label);
   final String label;
@@ -126,12 +129,13 @@ class Tx {
     this.note = '',
     this.originalAmount,
     this.originalCurrency,
+    this.loanId,
   });
 
   final String id;
   final TxKind kind;
 
-  /// Always positive, except for adjustments, which carry their sign.
+  /// Always positive, except for adjustments and loans, which carry their sign.
   final int amount;
   final String accountId;
   final String? toAccountId;
@@ -149,6 +153,9 @@ class Tx {
   final int? originalAmount;
   final String? originalCurrency;
 
+  /// The loan this is a part of, when [kind] is loan.
+  final String? loanId;
+
   Tx worth(int amount, {int? originalAmount, String? originalCurrency}) => Tx(
     id: id,
     kind: kind,
@@ -163,12 +170,15 @@ class Tx {
     createdAt: createdAt,
     originalAmount: originalAmount,
     originalCurrency: originalCurrency,
+    loanId: loanId,
   );
 
   /// How much this changes the balance of [account].
   int effectOn(String account) => switch (kind) {
     TxKind.expense => account == accountId ? -amount : 0,
-    TxKind.income || TxKind.adjustment => account == accountId ? amount : 0,
+    TxKind.income ||
+    TxKind.adjustment ||
+    TxKind.loan => account == accountId ? amount : 0,
     TxKind.transfer =>
       (account == toAccountId ? amount : 0) -
           (account == accountId ? amount : 0),
@@ -191,6 +201,7 @@ class Tx {
     'created_at': createdAt,
     'original_amount': originalAmount,
     'original_currency': originalCurrency,
+    'loan_id': loanId,
   };
 
   factory Tx.fromMap(Map<String, Object?> m) => Tx(
@@ -207,6 +218,7 @@ class Tx {
     createdAt: m['created_at'] as int,
     originalAmount: m['original_amount'] as int?,
     originalCurrency: m['original_currency'] as String?,
+    loanId: m['loan_id'] as String?,
   );
 }
 
@@ -314,7 +326,8 @@ class Recurring {
       ..remove('date')
       ..remove('created_at')
       ..remove('original_amount')
-      ..remove('original_currency'),
+      ..remove('original_currency')
+      ..remove('loan_id'),
     'id': id,
     'repeat': repeat.name,
     'start': isoDay(start),
@@ -329,5 +342,155 @@ class Recurring {
     start: parseDay(m['start'] as String),
     done: m['done'] as int,
     paused: m['paused'] == 1,
+  );
+}
+
+/// Money between the person and someone else. Each payment is a transaction
+/// that carries this loan's id.
+class Loan {
+  const Loan({
+    required this.id,
+    required this.name,
+    required this.lent,
+    required this.createdAt,
+    this.opening = 0,
+    this.due,
+    this.note = '',
+    this.settled = false,
+  });
+
+  final String id;
+
+  /// Who it's with.
+  final String name;
+
+  /// False when the person borrowed.
+  final bool lent;
+
+  /// What was already owed when it was added, which no account shows. Positive
+  /// when they owe the person.
+  final int opening;
+  final DateTime? due;
+  final String note;
+
+  /// Closed by the person, whatever is left of it.
+  final bool settled;
+  final int createdAt;
+
+  Loan copyWith({int? opening, bool? settled}) => Loan(
+    id: id,
+    name: name,
+    lent: lent,
+    createdAt: createdAt,
+    opening: opening ?? this.opening,
+    due: due,
+    note: note,
+    settled: settled ?? this.settled,
+  );
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'name': name,
+    'lent': lent ? 1 : 0,
+    'opening': opening,
+    'due': due == null ? null : isoDay(due!),
+    'note': note,
+    'settled': settled ? 1 : 0,
+    'created_at': createdAt,
+  };
+
+  factory Loan.fromMap(Map<String, Object?> m) => Loan(
+    id: m['id'] as String,
+    name: m['name'] as String,
+    lent: m['lent'] == 1,
+    opening: m['opening'] as int,
+    due: switch (m['due']) {
+      final String s => parseDay(s),
+      _ => null,
+    },
+    note: m['note'] as String,
+    settled: m['settled'] == 1,
+    createdAt: m['created_at'] as int,
+  );
+}
+
+/// Something to save for. It only keeps count: the money stays in whatever
+/// account it's in.
+class Goal {
+  const Goal({
+    required this.id,
+    required this.name,
+    required this.target,
+    required this.createdAt,
+    this.due,
+  });
+
+  final String id;
+  final String name;
+  final int target;
+  final DateTime? due;
+  final int createdAt;
+
+  Goal worth(int target) =>
+      Goal(id: id, name: name, target: target, createdAt: createdAt, due: due);
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'name': name,
+    'target': target,
+    'due': due == null ? null : isoDay(due!),
+    'created_at': createdAt,
+  };
+
+  factory Goal.fromMap(Map<String, Object?> m) => Goal(
+    id: m['id'] as String,
+    name: m['name'] as String,
+    target: m['target'] as int,
+    due: switch (m['due']) {
+      final String s => parseDay(s),
+      _ => null,
+    },
+    createdAt: m['created_at'] as int,
+  );
+}
+
+/// Money put towards a goal, or taken out when [amount] is negative.
+class GoalEntry {
+  const GoalEntry({
+    required this.id,
+    required this.goalId,
+    required this.amount,
+    required this.date,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String goalId;
+  final int amount;
+  final DateTime date;
+  final int createdAt;
+
+  GoalEntry worth(int amount) => GoalEntry(
+    id: id,
+    goalId: goalId,
+    amount: amount,
+    date: date,
+    createdAt: createdAt,
+  );
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'goal_id': goalId,
+    'amount': amount,
+    'date': isoDay(date),
+    'created_at': createdAt,
+  };
+
+  factory GoalEntry.fromMap(Map<String, Object?> m) => GoalEntry(
+    id: m['id'] as String,
+    goalId: m['goal_id'] as String,
+    amount: m['amount'] as int,
+    date: parseDay(m['date'] as String),
+    createdAt: m['created_at'] as int,
   );
 }

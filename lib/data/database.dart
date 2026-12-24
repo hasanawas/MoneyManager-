@@ -10,9 +10,12 @@ class MoneyDatabase {
   static const tables = [
     'accounts',
     'categories',
+    'loans',
     'transactions',
     'budgets',
     'recurring',
+    'goals',
+    'goal_entries',
     'settings',
   ];
 
@@ -63,9 +66,31 @@ ALTER TABLE transactions ADD COLUMN original_currency TEXT;
     'ALTER TABLE categories ADD COLUMN color TEXT;',
     'ALTER TABLE categories ADD COLUMN parent_id TEXT '
         'REFERENCES categories(id) DEFERRABLE INITIALLY DEFERRED;',
+    '''
+$_loansAndGoals
+ALTER TABLE transactions ADD COLUMN loan_id TEXT REFERENCES loans(id);
+''',
   ];
 
-  static const _schema = '''
+  static const _loansAndGoals = '''
+CREATE TABLE loans (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, lent INTEGER NOT NULL,
+  opening INTEGER NOT NULL, due TEXT, note TEXT NOT NULL,
+  settled INTEGER NOT NULL, created_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE goals (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, target INTEGER NOT NULL, due TEXT,
+  created_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE goal_entries (
+  id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES goals(id),
+  amount INTEGER NOT NULL, date TEXT NOT NULL, created_at INTEGER NOT NULL
+) STRICT;
+''';
+
+  static const _schema =
+      '''
+$_loansAndGoals
 CREATE TABLE accounts (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
   custom_type TEXT NOT NULL, last4 TEXT NOT NULL, opening_balance INTEGER NOT NULL,
@@ -86,7 +111,8 @@ CREATE TABLE transactions (
   category_id TEXT REFERENCES categories(id),
   date TEXT NOT NULL, payee TEXT NOT NULL, note TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  original_amount INTEGER, original_currency TEXT
+  original_amount INTEGER, original_currency TEXT,
+  loan_id TEXT REFERENCES loans(id)
 ) STRICT;
 CREATE TABLE budgets (
   id TEXT PRIMARY KEY REFERENCES categories(id), amount INTEGER NOT NULL

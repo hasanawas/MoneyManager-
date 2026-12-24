@@ -16,7 +16,9 @@ import '../widgets/tx_tile.dart';
 import 'account_detail.dart';
 import 'account_form.dart';
 import 'customize_home.dart';
+import 'goals.dart';
 import 'insights.dart';
+import 'loans.dart';
 import 'plan.dart' show BudgetPanel;
 import 'profile.dart';
 import 'reports.dart';
@@ -208,6 +210,21 @@ class Overview extends StatelessWidget {
             const SizedBox(height: 12),
           ],
         ];
+      case HomeSection.goals:
+        return [
+          if (store.goals.isNotEmpty) SectionTitle(section.label),
+          for (final g in store.goals) ...[
+            GoalPanel(g),
+            const SizedBox(height: 12),
+          ],
+        ];
+      case HomeSection.loans:
+        return [
+          if (store.loans.any(store.isOpen)) ...[
+            SectionTitle(section.label),
+            const LoanSummary(),
+          ],
+        ];
       case HomeSection.reports:
         return [
           if (store.reports.isNotEmpty) ...[
@@ -237,6 +254,10 @@ class Overview extends StatelessWidget {
         if (store.statusOf(card) case CardStatus(:final dueDate?, :final due)
             when due > 0)
           (dueDate, _CardDue(card, dueDate, due)),
+      for (final l in store.loans)
+        if (l.due case final due?
+            when store.isOpen(l) && daysBetween(store.today, due) <= 14)
+          (due, LoanTile(l)),
       for (final r in store.recurring)
         if (!r.paused && daysBetween(store.today, r.next) <= 14)
           (r.next, _RepeatDue(r)),

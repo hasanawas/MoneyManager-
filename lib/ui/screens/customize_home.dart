@@ -8,12 +8,14 @@ import 'home.dart';
 enum HomeSection {
   month('This month', 'Money in and money out'),
   pace('Spending so far', 'This month against the one before'),
-  upcoming('Coming up', 'Card payments and repeating transactions'),
+  upcoming('Coming up', 'Card payments, loans and repeating transactions'),
   spending('Where it went', 'Your spending by category'),
   insights('Good to know', 'What changed and what to watch'),
   latest('Latest', 'Your five newest transactions'),
   accounts('Accounts', 'Every balance'),
   budgets('Budgets', 'What’s left this month'),
+  goals('Savings goals', 'How far along you are'),
+  loans('Lent and borrowed', 'Who owes you, and whom you owe'),
   reports('Reports', 'Totals from your own reports');
 
   const HomeSection(this.label, this.about);

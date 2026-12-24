@@ -17,6 +17,8 @@ List<(DateTime, int)> positionHistory(MoneyStore store, DateTime from) {
     }
     if (day.isBefore(from)) break;
     if (counted.contains(t.accountId)) now -= t.effectOn(t.accountId);
+    // Lent money is still the person's own.
+    if (t.loanId case final id? when !store.loan(id)!.settled) now += t.amount;
     if (t.toAccountId case final to? when counted.contains(to)) {
       now -= t.effectOn(to);
     }
