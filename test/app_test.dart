@@ -321,6 +321,37 @@ void main() {
     expect(find.textContaining('3,749.50'), findsWidgets);
   });
 
+  testWidgets('the balance after each activity can be hidden', (tester) async {
+    final store = sampleStore();
+    await start(tester, store);
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    final cash = store.balance(store.account('cash')!);
+    final note = find.text('Balance ${store.currency.format(cash)}');
+    expect(note, findsOneWidget);
+    store.setSetting('balance_after', '0');
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
+  });
+
+  testWidgets('a new category can be made with its own icon', (tester) async {
+    final store = newStore(bare: true)
+      ..setSetting('onboarded', '1')
+      ..saveAccount(bank);
+    await start(tester, store);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Category (optional)'));
+    await tester.pumpAndSettle();
+    await shoot(tester, '02-pick-empty');
+    await tester.tap(find.text('New category or subcategory'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Boat');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Boat'), findsOneWidget);
+  });
+
   testWidgets('categories can be made and changed while adding', (
     tester,
   ) async {

@@ -270,6 +270,63 @@ void main() {
       expect(s.unusedCategories, isEmpty);
     });
 
+    test('the ready-made ones go, except those in use or changed', () {
+      final old = newStore()
+        ..saveAccount(bank)
+        ..saveTransaction(
+          tx(TxKind.expense, 5, 'bank', d(2026, 12, 1), category: 'home'),
+        )
+        ..setBudget('fun', 100)
+        ..saveReport(
+          const ReportSpec(id: 'r', name: 'R', categories: {'travel'}),
+        )
+        ..saveCategory(
+          const Category(
+            id: 'bills',
+            name: 'My bills',
+            income: false,
+            icon: 'bill',
+          ),
+        );
+      final backup = old.export();
+      (backup['settings']! as List).removeWhere(
+        (r) => (r as Map)['id'] == 'own_categories',
+      );
+      final db = openMoneyInMemory();
+      final s = newStore(db: db, bare: true)..import(backup);
+      expect(
+        s.categories.where((c) => !c.isFallback).map((c) => c.id).toSet(),
+        {'home', 'fun', 'travel', 'bills'},
+      );
+      // One made later under the same name isn't touched.
+      s.saveCategory(
+        const Category(
+          id: 'health',
+          name: 'Health',
+          income: false,
+          icon: 'health',
+        ),
+      );
+      expect(newStore(db: db).category('health'), isNotNull);
+    });
+
+    test('knows the balance each transaction left', () {
+      final first = tx(TxKind.expense, 300, 'bank', d(2026, 12, 1));
+      final pay = tx(TxKind.transfer, 200, 'bank', d(2026, 12, 3), to: 'card');
+      final s = newStore()
+        ..saveAccount(bank)
+        ..saveAccount(card)
+        ..saveTransaction(first)
+        ..saveTransaction(pay)
+        ..saveTransaction(tx(TxKind.expense, 500, 'card', d(2026, 12, 2)));
+      expect(s.balanceAfter(first, 'bank'), 99700);
+      expect(s.balanceAfter(pay, 'bank'), 99500);
+      expect(s.balanceAfter(pay, 'card'), -300);
+      expect(s.balanceAfter(first, 'card'), isNull);
+      s.deleteTransaction(first.id);
+      expect(s.balanceAfter(pay, 'bank'), 99800);
+    });
+
     test('categories keep the order they are put in', () {
       final s = newStore();
       List<String> ids({bool income = false}) => [

@@ -87,6 +87,9 @@ class _CategoryPickerState extends State<_CategoryPicker> {
           color: categoryColor(context, c),
         ),
         title: Text(nested ? c.name : store.categoryName(c.id)),
+        subtitle: c.isFallback
+            ? const Text('For anything without a category')
+            : null,
         trailing: c.parentId == null && !c.isFallback
             ? IconButton(
                 tooltip: 'Add a subcategory to ${c.name}',
@@ -179,6 +182,22 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                             ? null
                             : Text('In ${_inside!.name}'),
                         onTap: () => _make(typed),
+                      ),
+                    if (typed.isEmpty && _inside == null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const IconBubble(Icons.add),
+                        title: const Text('New category or subcategory'),
+                        subtitle: const Text('Choose its name, icon and color'),
+                        onTap: () async {
+                          final id = await editCategory(
+                            context,
+                            income: widget.income,
+                          );
+                          if (id != null && context.mounted) {
+                            Navigator.pop(context, id);
+                          }
+                        },
                       ),
                     for (final c in options) tile(c),
                   ],
